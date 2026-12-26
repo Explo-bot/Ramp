@@ -1,0 +1,5 @@
+{
+    "name": "Ramp",
+    "references": ["Unity.InputSystem", "UnityEngine.UI", "Unity.Networking.Transport", "Unity.Collections"],
+    "autoReferenced": true
+}

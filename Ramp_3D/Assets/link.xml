@@ -1,0 +1,4 @@
+<linker>
+	<!-- i metodi [NetRpc] vengono chiamati per nome: non vanno tolti dalla build -->
+	<assembly fullname="Ramp" preserve="all"/>
+</linker>

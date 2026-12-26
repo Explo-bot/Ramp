@@ -1,0 +1,26 @@
+# Unity: file generati e versioni costruite
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+UserSettings/
+MemoryCaptures/
+/Ramp_Unity6/Build/
+/Ramp_Unity6/WebBuild/
+/Ramp_3D/Build/
+/Ramp_3D/WebBuild/
+PackageManager.policy
+*.csproj
+*.sln
+*.slnx
+*.user
+*.userprefs
+.vs/
+.vscode/
+
+# Rust
+/Ramp_Rust/target/
+
+# Windows
+Thumbs.db
+desktop.ini

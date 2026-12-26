@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>{{{ PRODUCT_NAME }}}</title>
+<link rel="icon" href="TemplateData/icon.png">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #eff7ff; font-family: sans-serif; }
+body, canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; }
+.page { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: #eff7ff; color: #a00; text-align: center; font-size: 20px; }
+.page[hidden] { display: none; }
+#play { font: bold 26px sans-serif; padding: 18px 44px; border: 0; border-radius: 12px; background: #e33; color: #fff; }
+#bar { width: 240px; height: 14px; border: 2px solid #a00; border-radius: 9px; overflow: hidden; }
+#fill { width: 0; height: 100%; background: #e33; }
+#turn { display: none; }
+@media (orientation: portrait) and (pointer: coarse) { #turn { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div class="page" id="start">
+	<img src="TemplateData/logo.png" alt="Ramp!" width="260">
+	<button id="play">PLAY JACK</button>
+	<div id="bar" hidden><div id="fill"></div></div>
+	<div id="message"></div>
+</div>
+<div class="page" id="turn"><div style="font-size:60px">&#8635;</div>Turn your phone sideways</div>
+<script>
+// Unity 6.7 usa le "promise" di WebAssembly (JSPI) anche negli eventi touch, dove Chrome dà errore a ogni
+// tocco. Togliendole usa la strada prevista per i browser che non le hanno, come Safari.
+delete WebAssembly.promising;
+delete WebAssembly.Suspending;
+
+// Unity per il web comprime i suoni solo in AAC, che non tutti i browser sanno leggere. Se uno viene rifiutato
+// si usa l'MP3 originale, che ProjectSetup ha messo in Sounds con la dimensione dell'AAC come nome.
+const decodeSound = BaseAudioContext.prototype.decodeAudioData;
+BaseAudioContext.prototype.decodeAudioData = function (data, done, failed) {
+	const size = data.byteLength;
+	const attempt = d => new Promise((yes, no) => {
+		const p = decodeSound.call(this, d, yes, no);
+		if (p) p.catch(no);
+	});
+	const result = attempt(data).catch(async error => {
+		console.warn("AAC sound " + size + " refused (" + error + "), using MP3");
+		const response = await fetch("Sounds/" + size + ".mp3");
+		if (!response.ok) throw error;
+		return attempt(await response.arrayBuffer());
+	});
+	if (done || failed) result.then(done, failed);
+	return result;
+};
+// Fuori da Chrome, Unity darebbe i suoni lunghi a un lettore separato, senza passare di qui: vede questo e non lo fa.
+window.chrome = window.chrome || {};
+</script>
+<script src="Build/{{{ LOADER_FILENAME }}}"></script>
+<script>
+const $ = id => document.getElementById(id);
+document.addEventListener("contextmenu", e => e.preventDefault());
+
+// Schermo intero e audio il browser li concede solo dopo un tocco: per questo c'è il pulsante.
+$("play").onclick = async () => {
+	$("play").hidden = true;
+	$("bar").hidden = false;
+	if (matchMedia("(pointer: coarse)").matches) {
+		// senza aspettare: dove non è permesso (iPhone) si gioca nella pagina normale
+		(async () => {
+			await document.documentElement.requestFullscreen();
+			await screen.orientation.lock("landscape");
+		})().catch(() => { });
+	}
+	try {
+		await createUnityInstance($("unity-canvas"), {
+			dataUrl: "Build/{{{ DATA_FILENAME }}}",
+			frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+			codeUrl: "Build/{{{ CODE_FILENAME }}}",
+			streamingAssetsUrl: "StreamingAssets",
+			companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+			productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+			productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+			devicePixelRatio: Math.min(devicePixelRatio || 1, 2) // oltre si consuma solo batteria
+		}, p => $("fill").style.width = 100 * p + "%");
+		$("start").hidden = true;
+	} catch (e) {
+		$("bar").hidden = true;
+		$("message").textContent = "Can't start the game: " + (e.message || e);
+	}
+};
+</script>
+</body>
+</html>

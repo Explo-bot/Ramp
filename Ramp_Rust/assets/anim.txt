@@ -1,0 +1,327 @@
+I|0,16 0,17 0,20 0,21 0,22 0,23 0,24 0,25 1,16 1,17 1,20 1,21 1,22 1,23 1,24 1,25 2,16 2,17 2,20 2,21 2,22 2,23 2,24 2,25 4,16 4,17 4,20 4,21 4,22 4,23 4,24 4,25 5,9 5,16 5,17 5,20 5,21 5,22 5,23 5,25 8,16 8,17 8,20 8,21 8,22 9,11 9,12 9,13 9,14 9,16 9,17 9,20 9,21 10,17 10,20 10,21 10,22 10,24 10,25 11,16 11,17 11,20 11,21 11,22 11,23 11,24 11,25 12,16 12,17 12,18 12,20 12,21 12,22 12,23 12,24 12,25 13,16 13,17 13,18 13,20 13,21 13,22 13,23 13,24 13,25 14,16 14,17 14,18 14,20 14,21 14,22 14,23 14,24 14,25 15,16 15,17 15,20 15,21 15,22 15,23 15,24 15,25 16,16 16,17 16,18 16,20 16,21 16,22 16,23 16,24 16,25 17,17 17,18 17,19 17,20 17,21 17,22 17,23 17,24 17,25 18,18 18,20 18,21 18,22 19,21 19,22 20,20 20,21 20,22 20,23 20,24 20,25 21,21 21,22 21,23 21,24 21,25 22,22 22,23 22,24 22,25 23,23 23,24 23,25 24,24 24,25 25,25
+K|Jack
+D|Idle
+T_|ANY|Drinking|-|0|State Equals 5
+T_|ANY|Cube|-|0|State Equals 7
+T_|ANY|NotImplemented|-|0|State Equals 8
+T_|ANY|RC|-|0|State Equals 9
+T_|ANY|Flying|-|0|State Equals 10
+S|Climbing
+L|0.5
+F|0:Climbing_c:0|0.125:Climbing_c:1|0.25:Climbing_c:2|0.375:Climbing_c:3
+T_|Climbing|Idle|-|0|State Less 3
+T_|Climbing|OnLadder|-|0|State Equals 4
+S|Jumping
+L|1
+F|0:Walking:4
+T_|Jumping|Idle|-|0|State Less 1
+T_|Jumping|Walking|-|0|State Equals 1
+T_|Jumping|Climbing|-|0|State Equals 3
+T_|Jumping|Jumping_1|-|0|Speed Greater 10
+S|Idle
+L|1
+F|0:Walking:10
+Z|x|4
+T_|Idle|Climbing|-|0|State Equals 3
+T_|Idle|Walking|-|0|State Equals 1
+T_|Idle|Falling|-|0|State Less 0
+T_|Idle|Jumping|-|0|State Equals 2
+S|OnLadder
+L|0.25
+F|0:Climbing_c:2
+T_|OnLadder|Climbing|-|0|State NotEqual 4
+S|Walking
+L|0.666667
+F|0:Walking:0|0.083333:Walking:1|0.166667:Walking:2|0.25:Walking:3|0.333333:Walking:4|0.416667:Walking:5|0.5:Walking:6|0.583333:Walking:7
+T_|Walking|Idle|-|0|State Less 1
+T_|Walking|Jumping|-|0|State Equals 2
+T_|Walking|Climbing|-|0|State Equals 3
+S|Falling
+L|0.25
+F|0:Falling:0|0.125:Falling:1
+T_|Falling|Starring|-|0|State Equals -2
+S|Starring
+L|0.75
+F|0:Stars:0|0.25:Stars:1|0.5:Stars:2
+T_|Starring|Idle|-|0|State NotEqual -2
+S|Drinking
+L|1
+F|0:Walking:11
+T_|Drinking|Idle|-|0|State NotEqual 5
+S|Jumping_1
+L|1
+F|0:Walking:9
+T_|Jumping_1|Jumping_2|-|0|Speed Greater 20
+T_|Jumping_1|Jumping|-|0|Speed Less 10
+T_|Jumping_1|Jumping|-|0|State NotEqual 2
+S|Jumping_2
+L|1
+F|0:Walking:8
+T_|Jumping_2|Jumping_1|-|0|Speed Less 20
+T_|Jumping_2|Jumping_1|-|0|State NotEqual 2
+S|NotImplemented
+L|5
+F|0:Reading:0|1:Reading:3|2:Reading:1|3:Reading:2
+E|4|EndEvent
+T_|NotImplemented|Idle|-|0|State NotEqual 8
+S|Cube
+L|8
+F|0:Reading:0|1:Reading:3|2:Reading:4
+E|7|EndEvent
+T_|Cube|Idle|-|0|State NotEqual 7
+S|RC
+L|1
+F|0:RC:0
+T_|RC|Idle|-|0|State NotEqual 9
+S|Flying
+L|1
+F|0:Flying_c:0
+T|1
+T_|Flying|Idle|-|0|State NotEqual 10
+K|John
+D|Idle
+T_|ANY|Cube|-|0|State Equals 7
+T_|ANY|NotImplemented|-|0|State Equals 8
+T_|ANY|Drinking|-|0|State Equals 5
+T_|ANY|RC|-|0|State Equals 9
+T_|ANY|Flying|-|0|State Equals 10
+S|Idle
+L|1
+F|0:Walking:10
+Z|x|4
+T_|Idle|Walking|-|1|State Equals 1
+T_|Idle|Climbing|-|1|State Equals 3
+T_|Idle|Falling|-|0|State Less 0
+T_|Idle|Jumping|-|0|State Equals 2
+S|Jumping
+L|1
+F|0:Walking:4
+T_|Jumping|Walking|-|1|State Equals 1
+T_|Jumping|Idle|-|1|State Less 1
+T_|Jumping|Climbing|-|0|State Equals 3
+T_|Jumping|Jumping_1|-|0|Speed Greater 10 & State Equals 2
+S|Walking
+L|0.833333
+F|0:Walking:0|0.083333:Walking:1|0.166667:Walking:2|0.25:Walking:3|0.333333:Walking:4|0.416667:Walking:5|0.5:Walking:6|0.583333:Walking:7|0.666667:Walking:8|0.75:Walking:9
+Z|x|5
+T_|Walking|Jumping|-|1|State Equals 2
+T_|Walking|Idle|-|0|State Less 1
+T_|Walking|Climbing|-|0|State Equals 3
+S|Climbing
+L|0.5
+F|0:Climbing:0|0.125:Climbing:1|0.25:Climbing:2|0.375:Climbing:3
+T_|Climbing|OnLadder|-|0|State Equals 4
+T_|Climbing|Idle|-|0|State Less 3
+S|OnLadder
+L|0.25
+F|0:Climbing:2
+T_|OnLadder|Climbing|-|0|State NotEqual 4
+S|Starring
+L|0.75
+F|0:Stars:0|0.25:Stars:1|0.5:Stars:2
+T_|Starring|Idle|-|0|State NotEqual -2
+S|Falling
+L|0.25
+F|0:Falling:0|0.125:Falling:1
+T_|Falling|Starring|-|0|State Equals -2
+S|Jumping_1
+L|1
+F|0:Walking:9
+T_|Jumping_1|Jumping_2|-|0|Speed Greater 20 & State Equals 2
+T_|Jumping_1|Jumping|-|0|Speed Less 10
+T_|Jumping_1|Jumping|-|0|State NotEqual 2
+S|Jumping_2
+L|1
+F|0:Walking:8
+T_|Jumping_2|Jumping_1|-|0|Speed Less 20
+T_|Jumping_2|Jumping_1|-|0|State NotEqual 2
+S|NotImplemented
+L|5
+F|0:Reading:0|1:Reading:3|2:Reading:1|3:Reading:2
+E|4|EndEvent
+T_|NotImplemented|Idle|-|0|State NotEqual 8
+S|Cube
+L|7
+F|0:Reading:0|1:Reading:3|2:Reading:4
+E|6|EndEvent
+T_|Cube|Idle|-|0|State NotEqual 7
+S|Drinking
+L|1
+F|0:Walking:11
+T_|Drinking|Idle|-|0|State NotEqual 5
+S|RC
+L|1
+F|0:RC:0
+T_|RC|Idle|-|0|State NotEqual 9
+S|Flying
+L|1
+F|0:Flying:0
+T|1
+T_|Flying|Idle|-|0|State NotEqual 10
+K|ROB
+D|Walking
+S|Walking
+L|2
+F|0:ROB_walking:0|0.25:ROB_walking:1|0.5:ROB_walking:2|0.75:ROB_walking:3|1:ROB_walking:4|1.25:ROB_walking:5|1.5:ROB_walking:6|1.75:ROB_walking:7
+Z|x|7
+Z|y|11.28
+T_|Walking|Standing|-|0|State Equals 0
+T_|Walking|Crying|-|0|State Equals 2
+T_|Walking|Drinking|-|0|State Equals 4
+S|Crying
+L|0.666667
+F|0:Standing:1|0.333333:Standing:2
+Z|x|8
+Z|y|12
+T_|Crying|Standing|-|0|State Equals 0
+T_|Crying|Walking|-|0|State Equals 1
+S|Standing
+L|1
+F|0:Standing:0
+Z|x|8
+Z|y|12
+T_|Standing|Walking|-|0|State Equals 1
+T_|Standing|Crying|-|0|State Equals 2
+S|Drinking
+L|6.333333
+F|0:Drinking:0|0.333333:Drinking:1|0.666667:Drinking:2|3.333333:Drinking:3|3.666667:Drinking:4|4:Drinking:3|4.333333:Drinking:4|5:Drinking:5|5.333333:Drinking:6|5.666667:Drinking:7
+E|6|Drunk
+K|AcmeBox
+D|Parchute
+S|Landed
+L|1
+F|0:parachute:3
+T_|Landed|Parchute|-|0|State Equals 0
+S|Parchute
+L|1
+F|0:parachute:0
+T_|Parchute|Landing|-|0|State Equals 1
+S|Landing
+L|1
+F|0:parachute:1|0.333333:parachute:2|0.666667:parachute:3
+T_|Landing|Landed|1|0|
+K|Beer 1
+D|Beer
+S|Beer
+L|2
+F|0:Beer:0
+R|0=0 0.25=0.039873 0.5=0.084439 0.75=0.119365 1=0.130526 1.25=0.104046 1.5=0.052094 1.75=0
+T_|Beer|BeerPoints|-|0|Points If 0
+S|BeerPoints
+L|1
+F|0:Penalties:0
+K|Beer
+D|Beer
+S|Beer
+L|2
+F|0:Beer:0
+R|0=0 0.25=0.039873 0.5=0.084439 0.75=0.119365 1=0.130526 1.25=0.104046 1.5=0.052094 1.75=0
+K|Butterfly
+D|Butterfly
+S|Butterfly
+L|0.5
+F|0:Butterfly:0|0.166667:Butterfly:1|0.333333:Butterfly:2
+K|DD_1
+D|Oil
+S|Oil
+L|0.666667
+F|0:DD_1:0|0.333333:DD_1:1
+K|Blue
+D|DiamondBlue
+S|DiamondBlue
+L|2
+F|0:Blu:0|1.6:Blu:1|1.7:Blu:2|1.8:Blu:3
+T_|DiamondBlue|200|-|0|Points If 0
+S|200
+L|1
+F|0:Points:1
+K|Green
+D|DiamondGreen
+S|DiamondGreen
+L|2
+F|0:Green:0|1.6:Green:1|1.7:Green:2|1.8:Green:3
+T_|DiamondGreen|50|-|0|Points If 0
+S|50
+L|1
+F|0:Points:3
+K|Red
+D|DiamondRed
+S|DiamondRed
+L|2
+F|0:Red:0|1.6:Red:1|1.7:Red:2|1.8:Red:3
+T_|DiamondRed|500|-|0|Points If 0
+S|500
+L|1
+F|0:Points:0
+K|Yellow
+D|DiamondYellow
+S|DiamondYellow
+L|2
+F|0:Yellow:0|1.6:Yellow:1|1.7:Yellow:2|1.8:Yellow:3
+T_|DiamondYellow|100|-|0|Points If 0
+S|100
+L|1
+F|0:Points:2
+K|Door
+D|Door
+S|Door
+L|1
+F|0:Door:0|0.5:Door:1
+K|DrinkMe
+D|DrinkMe
+S|DrinkMe
+L|1.875
+F|0:DrinkMe:0|1.25:DrinkMe:1|1.375:DrinkMe:2|1.5:DrinkMe:3|1.625:DrinkMe:2|1.75:DrinkMe:1
+K|EndUniverse
+D|EndUniverse
+S|EndUniverse
+L|1
+P|0,-99.8125,0.15,0,4,0,4 0.125,-99.8125,0.65,0,4,0,4 0.25,-99.8125,1.15,0,4,0,4 0.375,-99.8125,1.65,0,0,0,0 0.5,-99.8125,1.15,0,-4,0,-4 0.625,-99.8125,0.65,0,-4,0,-4 0.75,-99.8125,0.15,0,-4,0,-4 0.875,-99.8125,-0.35,0,-4,0,4 1,-99.8125,0.15,0,4,0,4
+F|0:EndUniverse:0
+K|Escape
+D|Alert
+S|Alert
+L|1
+F|0:Escape:0|0.5:Escape:1
+K|HowToDestroyAliens
+D|FadeInOut
+S|FadeInOut
+L|1.25
+P|0,10,-2,-2,0,-2,0 0.5,9,-2,-1,0,-1,0 0.625,9,-2,1,0,1,0 1.125,10,-2,2,0,2,0
+F|0:HowToDestroyAliens:0
+K|SpaceInvaders_0
+D|TicTac
+S|TicTac
+L|1
+F|0:SpaceInvaders:0|0.5:SpaceInvaders:1
+T_|TicTac|Boom|-|0|Boom If 0
+S|Boom
+L|1
+F|0:SpaceInvaders:2
+E|0.5|Fired
+K|Volume
+D|Volume
+S|Volume
+L|1
+P|0,0,11,0,4,0,4 0.125,0,11.5,0,4,0,4 0.25,0,12,0,4,0,4 0.375,0,12.5,0,4,0,4 0.5,0,13,0,0,0,0 0.625,0,12.5,0,-4,0,-4 0.75,0,12,0,-4,0,-4 0.875,0,11.5,0,-4,0,4 1,0,11,0,4,0,4
+F|0:Volume:0
+K|Spider
+D|UpDown
+S|UpDown
+L|2.5
+P|0,-14,-1,0,6,0,6 1,-14,5,0,3,0,3 1.25,-14,5,0,-3,0,-3 2.25,-14,-1,0,-6,0,-6
+F|0:Spider:0
+K|Galaxians
+D|GalaxianOff
+S|Galaxian
+L|1
+F|0:Starship:0
+T_|Galaxian|Boom|-|0|Boom If 0
+S|Boom
+L|1.333333
+F|0:Explosion_2:0|0.333333:Explosion_2:1|0.666667:Explosion_2:2|1:Explosion_2:3
+T_|Boom|GalaxianOff|-|0|Boom IfNot 0
+S|GalaxianOff
+L|1
+F|0:StarshipOff:0
+T_|GalaxianOff|Boom|-|0|Boom If 0

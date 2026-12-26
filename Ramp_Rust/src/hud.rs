@@ -1,0 +1,90 @@
+//! Pannello 2D: scritte, icone, pulsanti e comandi a tocco. Le misure sono riferite a una finestra
+//! alta 576 e vengono scalate con quella vera, come nel gioco originale.
+use crate::gui::{Gui, Look};
+use crate::math::*;
+use crate::render::{Flat, Renderer};
+use miniquad::TextureId;
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Align { Left, Center, Right }
+
+/// Punto a cui è ancorato un elemento: frazione della finestra (y verso il basso) più uno spostamento.
+#[derive(Clone, Copy)]
+pub struct Anchor { pub fx: f32, pub fy: f32 }
+pub const TOP_LEFT: Anchor = Anchor { fx: 0.0, fy: 0.0 };
+pub const TOP: Anchor = Anchor { fx: 0.5, fy: 0.0 };
+pub const CENTER: Anchor = Anchor { fx: 0.5, fy: 0.5 };
+pub const BOTTOM_LEFT: Anchor = Anchor { fx: 0.0, fy: 1.0 };
+pub const BOTTOM_RIGHT: Anchor = Anchor { fx: 1.0, fy: 1.0 };
+
+pub struct Hud { pub quads: Vec<Flat>, pub batches: Vec<(TextureId, usize)>, pub w: f32, pub h: f32, pub k: f32 }
+impl Hud {
+	pub fn new() -> Hud { Hud { quads: vec![], batches: vec![], w: 1.0, h: 1.0, k: 1.0 } }
+	pub fn begin(&mut self, w: f32, h: f32) { self.quads.clear(); self.batches.clear(); (self.w, self.h, self.k) = (w, h, h / 576.0); }
+	/// Rettangolo in pixel dal punto di ancoraggio (y verso il basso) a pixel della finestra.
+	pub fn place(&self, a: Anchor, r: [f32; 4]) -> [f32; 4] { [self.w * a.fx + r[0] * self.k, self.h * a.fy + r[1] * self.k, r[2] * self.k, r[3] * self.k] }
+	fn push(&mut self, t: TextureId, pos: [[f32; 2]; 4], uv: [f32; 4], c: Col4) {
+		let col = [c.r * c.a, c.g * c.a, c.b * c.a, c.a];
+		let u = [[uv[0], uv[1]], [uv[2], uv[1]], [uv[0], uv[3]], [uv[2], uv[3]]];
+		for i in 0..4 { self.quads.push(Flat { pos: pos[i], uv: u[i], col }); }
+		let n = self.quads.len() / 4;
+		match self.batches.last_mut() { Some(b) if b.0 == t => b.1 = n, _ => self.batches.push((t, n)) }
+	}
+	pub fn image(&mut self, t: TextureId, r: [f32; 4], c: Col4) { self.push(t, [[r[0], r[1]], [r[0] + r[2], r[1]], [r[0], r[1] + r[3]], [r[0] + r[2], r[1] + r[3]]], [0.0, 1.0, 1.0, 0.0], c); }
+	pub fn turned(&mut self, t: TextureId, r: [f32; 4], deg: f32, c: Col4) {
+		let (s, co) = (deg * DEG).sin_cos();
+		let (cx, cy, x, y) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0, r[2] / 2.0, r[3] / 2.0);
+		let q = |a: f32, b: f32| [cx + a * co + b * s, cy - a * s + b * co];
+		self.push(t, [q(-x, -y), q(x, -y), q(-x, y), q(x, y)], [0.0, 1.0, 1.0, 0.0], c);
+	}
+	/// Scritta anche su più righe; `at` è il punto di riferimento in pixel, `row` la riga di ancoraggio (0 alto, 0.5 centro, 1 basso).
+	pub fn text(&mut self, r: &mut Renderer, s: &str, size: f32, at: [f32; 2], align: Align, row: f32, c: Col4) {
+		if s.is_empty() || c.a <= 0.0 { return; }
+		let px = (size * self.k).round().max(6.0) as u32;
+		let m = r.font.horizontal_line_metrics(px as f32).unwrap();
+		let line = m.ascent - m.descent;
+		let lines: Vec<&str> = s.split('\n').collect();
+		let mut y = at[1] - line * lines.len() as f32 * row + m.ascent;
+		for l in lines {
+			let glyphs: Vec<_> = l.chars().map(|c| r.glyph(c, px)).collect();
+			let w: f32 = glyphs.iter().map(|g| g.advance).sum();
+			let mut x = at[0] - match align { Align::Left => 0.0, Align::Center => w / 2.0, Align::Right => w };
+			for g in glyphs {
+				if g.w > 0.0 {
+					let (a, b) = ((x + g.x).round(), (y - g.y - g.h).round());
+					self.push(r.atlas.tex, [[a, b], [a + g.w, b], [a, b + g.h], [a + g.w, b + g.h]], g.uv, c);
+				}
+				x += g.advance;
+			}
+			y += line;
+		}
+	}
+
+	/// Punti, messaggi e armi raccolte.
+	pub fn game(&mut self, r: &mut Renderer, g: &Gui, me: usize, menu: bool) {
+		let white = r.white();
+		if menu { let q = self.place(TOP_LEFT, [10.0, 12.0, 264.0, 320.0]); let t = r.texture("hud:J&J"); self.image(t, q, WHITE); }
+		else {
+			let s = g.points.to_string();
+			for (dx, dy, c) in [(13.5, -2.5, 0xBDA000), (12.0, -4.0, 0xFFAA3F)] { let at = [self.w * 0.03 + dx * self.k, dy * self.k]; self.text(r, &s, 64.0, at, Align::Left, 0.0, hex(c)); }
+		}
+		for (dx, dy, c) in [(15.0, 23.0, 0xFFFF00), (12.0, 20.0, 0xFF423F)] { let at = [self.w * 0.5 + dx * self.k, self.h * 0.5 + dy * self.k]; self.text(r, &g.text, 48.0, at, Align::Center, 0.5, hex(c).alpha(g.text_alpha)); }
+		let n = g.weapons.len();
+		if n == 0 { return; }
+		let dx = 48.0 * n as f32 + 4.0;
+		let q = self.place(TOP, [-dx / 2.0, 2.0, dx, 52.0]);
+		self.image(white, q, rgba(1.0, 1.0, 1.0, 0.56));
+		let icons = ["Starship", "Rock", "Doblon", "Grog Can", "Umbrella", if me == 2 { "InvJack" } else { "InvJohn" }, "Barrel", "bOMB"];
+		for (i, w) in g.weapons.iter().enumerate() {
+			let x = 48.0 * i as f32 + 4.0 - dx / 2.0;
+			// nei vecchi componenti 0,5 era il valore neutro
+			let c = match w.look { Look::Normal => rgba(1.0, 0.5, 0.5, 0.1), Look::Set => rgba(0.5, 0.5, 1.0, 0.3), Look::Active => rgba(1.0, 0.5, 0.5, 0.5) };
+			let c = rgba((c.r * 2.0).min(1.0), (c.g * 2.0).min(1.0), (c.b * 2.0).min(1.0), (c.a * 2.0).min(1.0));
+			let q = self.place(TOP, [x, 6.0, 44.0, 44.0]);
+			self.image(white, q, c);
+			let q = self.place(TOP, [x + 2.0, 8.0, 40.0, 40.0]);
+			let t = r.texture(&format!("foto:{}", icons[w.kind.clamp(0, 7) as usize]));
+			self.image(t, q, WHITE);
+		}
+	}
+}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Ramp!</title>
+<link rel="icon" href="icon.png">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #eff7ff; font-family: sans-serif; }
+body, canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; }
+.page { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; background: #eff7ff; color: #a00; text-align: center; font-size: 20px; }
+.page[hidden] { display: none; }
+#play { font: bold 26px sans-serif; padding: 18px 44px; border: 0; border-radius: 12px; background: #e33; color: #fff; }
+#turn { display: none; }
+/* telefono in verticale (anche con la rotazione bloccata): si gioca lo stesso, col gioco disegnato di lato */
+@media (orientation: portrait) and (pointer: coarse) {
+	canvas { inset: auto; left: 0; top: 0; width: 100vh; height: 100vw; width: 100dvh; height: 100dvw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
+	#turn { display: block; }
+}
+</style>
+</head>
+<body>
+<canvas id="glcanvas" tabindex="1"></canvas>
+<div class="page" id="start">
+	<img src="logo.png" alt="Ramp!" width="260">
+	<button id="play">PLAY JACK</button>
+	<div id="turn">&#8635; Hold your phone sideways</div>
+	<div id="message"></div>
+</div>
+<script src="gl.js"></script>
+<script src="ramp.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+document.addEventListener("contextmenu", e => e.preventDefault());
+// anche il PC mostra il problema
+let told = 0;
+const tell = m => { if (told++ < 3) fetch("problem?" + encodeURIComponent(String(m).slice(0, 90))).catch(() => { }); };
+const failed = e => { $("start").hidden = false; $("message").textContent = "Can't start the game: " + (e && e.message || e); tell(e && e.message || e); };
+addEventListener("error", e => failed(e.message));
+addEventListener("unhandledrejection", e => failed(e.reason));
+
+// Schermo intero e audio il browser li concede solo dopo un tocco: per questo c'è il pulsante.
+$("play").onclick = () => {
+	$("play").hidden = true;
+	$("message").textContent = "Loading ...";
+	ramp.unlock();
+	if (matchMedia("(pointer: coarse)").matches) {
+		// senza aspettare: dove non è permesso (iPhone) si gioca nella pagina normale
+		(async () => {
+			await document.documentElement.requestFullscreen();
+			await screen.orientation.lock("landscape");
+		})().catch(() => { });
+	}
+	ramp.ready = () => { $("start").hidden = true; $("glcanvas").focus(); };
+	load("ramp.wasm");
+};
+</script>
+</body>
+</html>

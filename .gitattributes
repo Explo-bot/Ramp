@@ -1,0 +1,4 @@
+# I file restano come sono: niente conversione dei fine riga
+* -text
+*.cs diff=csharp
+*.rs diff=rust
