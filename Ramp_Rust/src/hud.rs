@@ -98,6 +98,14 @@ impl Hud {
 			let q = self.place(TOP, [x + 2.0, 8.0, 40.0, 40.0]);
 			let t = r.texture(&format!("foto:{}", icons[w.kind.clamp(0, 7) as usize]));
 			self.image(t, q, WHITE);
+			if g.selected == Some(i) {
+				// cornice dell'oggetto scelto: sopra, sotto, a sinistra e a destra
+				let (l, t, side, b) = (x - 2.0, 4.0, 48.0, 4.0);
+				for e in [[l, t, side, b], [l, t + side - b, side, b], [l, t + b, b, side - 2.0 * b], [l + side - b, t + b, b, side - 2.0 * b]] {
+					let q = self.place(TOP, e);
+					self.image(white, q, hex(0x1257D6));
+				}
+			}
 		}
 	}
 }

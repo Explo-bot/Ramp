@@ -400,7 +400,7 @@ pub fn run() {
 /// L'icona della finestra nelle tre misure richieste.
 fn icon() -> Option<conf::Icon> {
 	if WEB { return None; }
-	let i = Image::png(include_bytes!("../assets/tex/Icon.png"));
+	let i = Image::png(include_bytes!("../assets/icona.png"));
 	fn size<const N: usize>(i: &Image, n: i32) -> [u8; N] {
 		let mut o = [0; N];
 		for y in 0..n { for x in 0..n { // media dei punti coperti
