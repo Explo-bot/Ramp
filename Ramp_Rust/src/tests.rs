@@ -427,3 +427,21 @@ fn crate_lands_once() {
 	for (k, &i) in list.iter().enumerate() { println!("cassa {:?} fotogrammi {:?}", w.o[i].pos, seen[k]); }
 	assert!(seen.iter().filter(|s| **s == [0, 1, 2, 3]).count() >= 4 && seen.iter().all(|s| s.len() <= 4));
 }
+
+/// Telecomando: OK premuto appena lasciata la direzione salta da quella parte, da fermi salta sul posto.
+#[test]
+fn remote_control() {
+	use crate::controls::*;
+	let mut r = Remote::default();
+	assert_eq!(r.read(OK, 1.0), JUMP);
+	r.read(0, 1.5);
+	assert_eq!(r.read(RIGHT, 2.0), RIGHT);
+	assert_eq!(r.read(0, 2.1), 0);
+	assert_eq!(r.read(OK, 2.2), JUMP | RIGHT);
+	assert_eq!(r.read(0, 2.6), RIGHT);
+	assert_eq!(r.read(0, 3.0), 0);
+	assert_eq!(r.read(OK, 3.1), JUMP); // la direzione è vecchia
+	r.read(RIGHT, 4.0); r.read(OK, 4.1);
+	assert_eq!(r.read(LEFT, 4.2), LEFT); // comanda chi preme
+	assert_eq!(r.read(RIGHT | OK, 5.0), RIGHT | JUMP);
+}

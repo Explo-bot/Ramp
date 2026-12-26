@@ -60,10 +60,23 @@ impl Hud {
 		}
 	}
 
+	/// Sul televisore, al posto del disegno della tastiera: tasti del telecomando e del controller.
+	fn remote(&mut self, r: &mut Renderer) {
+		let white = r.white();
+		let q = self.place(TOP_LEFT, [14.0, 206.0, 256.0, 122.0]);
+		self.image(white, q, hex(0xEFFFFF));
+		let rows = [["", "Remote", "Controller"], ["Move", "Ring", "Stick"], ["Jump", "OK", "A"], ["Fire", "Forward", "X"], ["Switch", "Rewind", "Y"]];
+		for (i, row) in rows.iter().enumerate() {
+			for (s, x) in row.iter().zip([24.0, 98.0, 188.0]) {
+				let q = self.place(TOP_LEFT, [x, 208.0 + 23.0 * i as f32, 0.0, 0.0]);
+				self.text(r, s, 19.0, [q[0], q[1]], Align::Left, 0.0, hex(if i == 0 || x < 30.0 { 0xFF423F } else { 0x202830 }));
+			}
+		}
+	}
 	/// Punti, messaggi e armi raccolte.
 	pub fn game(&mut self, r: &mut Renderer, g: &Gui, me: usize, menu: bool) {
 		let white = r.white();
-		if menu { let q = self.place(TOP_LEFT, [10.0, 12.0, 264.0, 320.0]); let t = r.texture("hud:J&J"); self.image(t, q, WHITE); }
+		if menu { let q = self.place(TOP_LEFT, [10.0, 12.0, 264.0, 320.0]); let t = r.texture("hud:J&J"); self.image(t, q, WHITE); if crate::web::TV { self.remote(r); } }
 		else {
 			let s = g.points.to_string();
 			for (dx, dy, c) in [(13.5, -2.5, 0xBDA000), (12.0, -4.0, 0xFFAA3F)] { let at = [self.w * 0.03 + dx * self.k, dy * self.k]; self.text(r, &s, 64.0, at, Align::Left, 0.0, hex(c)); }

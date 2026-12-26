@@ -367,14 +367,21 @@ mod pc {
 		}
 		list
 	}
+	/// Altrove basta la scheda scelta dal sistema; in casa la maschera è quasi sempre questa.
 	#[cfg(not(windows))]
-	fn cards() -> Vec<Card> { vec![] }
+	fn cards() -> Vec<Card> {
+		match default_address() { Some(ip) => vec![Card { ip, mask: Ipv4Addr::new(255, 255, 255, 0), router: true, real: true }], None => vec![] }
+	}
+	fn default_address() -> Option<Ipv4Addr> {
+		// collegare un socket UDP non spedisce nulla: fa solo scegliere al sistema la scheda di rete
+		let a = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).and_then(|s| { s.connect(("192.0.2.1", PORT))?; s.local_addr() }).ok()?;
+		match a.ip() { std::net::IpAddr::V4(ip) => Some(ip), _ => None }
+	}
 
 	/// Indirizzo di questo computer sulla rete di casa: quello di una scheda Ethernet o Wi-Fi collegata a un
 	/// router. Una VPN o una scheda virtuale vale solo se non c'è altro.
 	pub fn local_address() -> Option<String> {
-		// collegare un socket UDP non spedisce nulla: fa solo scegliere al sistema la scheda di rete
-		let default = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).and_then(|s| { s.connect(("192.0.2.1", PORT))?; s.local_addr() }).ok().map(|a| a.ip().to_string());
+		let default = default_address().map(|a| a.to_string());
 		let good: Vec<String> = cards().iter().filter(|c| c.router && c.real).map(|c| c.ip.to_string()).collect();
 		if let Some(d) = &default { if good.contains(d) { return default; } }
 		good.into_iter().next().or(default)

@@ -10,7 +10,7 @@ use crate::menu::{Act, Menu};
 use crate::model::{Model, Shapes};
 use crate::render::Renderer;
 use crate::session::{Note, Session};
-use crate::web::WEB;
+use crate::web::{TV, WEB};
 use crate::world::{Input, World};
 use miniquad::*;
 use std::collections::HashMap;
@@ -65,7 +65,7 @@ impl View {
 pub struct App {
 	w: World, lib: data::Library, view: View, hud: Hud, audio: Audio, controls: Controls, menu: Menu,
 	session: Option<Session>, #[cfg(not(target_arch = "wasm32"))] search: Option<crate::net::Search>,
-	goodbye: Option<String>, last: f64, start: f64, full: bool, frames: u32, speed: Speed,
+	goodbye: Option<String>, last: f64, start: f64, full: bool, frames: u32, speed: Speed, leave_until: f64, asleep: bool,
 	#[cfg(not(target_arch = "wasm32"))] script: Option<Script>,
 }
 
@@ -84,7 +84,7 @@ impl App {
 		let mut a = App {
 			w, lib, view: View::new(), hud: Hud::new(), audio: Audio::new(), controls: Controls::new(), menu: Menu::default(), session: None,
 			#[cfg(not(target_arch = "wasm32"))] search: None,
-			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false },
+			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false }, leave_until: 0.0, asleep: false,
 			#[cfg(not(target_arch = "wasm32"))] script: script(),
 		};
 		a.open_menu();
@@ -122,7 +122,7 @@ impl App {
 	fn show_qr(&mut self, x: f32) {
 		let Some(url) = crate::net::url().filter(|u| u.len() <= crate::qr::MAX) else { return };
 		self.view.r.put_image("qr", &crate::qr::image(&url));
-		self.menu.picture([x, -175.0, 185.0, 185.0], &format!("Play Jack on your phone\n(same Wi-Fi as this PC)\n{url}"));
+		self.menu.picture([x, -175.0, 185.0, 185.0], &format!("Play Jack on your phone\n(same Wi-Fi as this {})\n{url}", if TV { "TV" } else { "PC" }));
 	}
 	fn stop(&mut self) {
 		self.session = None;
@@ -136,8 +136,10 @@ impl App {
 		self.stop();
 		self.page(message);
 		if WEB { self.menu.center([0.0, 120.0, 260.0, 80.0], "Try again", Act::Again); return; }
-		self.menu.input([-55.0, 100.0, 180.0, 30.0]);
-		self.menu.center([85.0, 100.0, 80.0, 30.0], "Connect", Act::Connect);
+		if !TV { // sul televisore non c'è con che scrivere
+			self.menu.input([-55.0, 100.0, 180.0, 30.0]);
+			self.menu.center([85.0, 100.0, 80.0, 30.0], "Connect", Act::Connect);
+		}
 		self.menu.center([0.0, 145.0, 250.0, 40.0], "Search again", Act::Search);
 		self.menu.center([0.0, 195.0, 250.0, 40.0], "Back", Act::Back);
 	}
@@ -215,20 +217,32 @@ impl App {
 				Note::Left(m) => {
 					// la partita era di John: si torna al menu
 					self.goodbye = Some(m);
-					self.stop();
-					self.w = World::new(&self.lib, (now * 1000.0) as u64 + 7);
-					self.view.reset();
-					self.open_menu();
+					self.home();
 				}
 			}
 		}
 	}
+	/// Chiude la partita e torna al menu.
+	fn home(&mut self) {
+		self.stop();
+		self.w = World::new(&self.lib, (self.time() * 1000.0) as u64 + 7);
+		self.view.reset();
+		self.open_menu();
+	}
+	/// Tasto Indietro del televisore: in partita va premuto due volte, sulla prima pagina chiude il gioco.
+	fn back(&mut self) {
+		let now = self.time();
+		if self.menu.first_page() { crate::web::leave(); }
+		else if self.w.me == 0 { self.act(Act::Back); }
+		else if now < self.leave_until { self.leave_until = 0.0; self.home(); }
+		else { self.leave_until = now + 3.0; self.w.gui.fading("Press BACK again\nto leave the game", 3.0, self.w.now); }
+	}
 
-	/// Disegna meno punti se il telefono non ce la fa; se non serve (per esempio col risparmio energetico, che
+	/// Disegna meno punti se il telefono o il televisore non ce la fa; se non serve (per esempio col risparmio energetico, che
 	/// ferma tutto a 30) torna alla risoluzione piena.
 	fn lighten(&mut self, dt: f64) {
 		let s = &mut self.speed;
-		if !WEB || !self.controls.touched || s.settled || self.w.me == 0 { return; }
+		if !(TV || WEB && self.controls.touched) || s.settled || self.w.me == 0 { return; }
 		s.since += dt.min(0.25);
 		if s.since < 0.0 { return; }
 		s.frames += 1;
@@ -283,6 +297,8 @@ impl App {
 				"guarda" => { self.w.fixed_camera = true; self.w.cam = v2(n(1).unwrap(), n(2).unwrap()); if let Some(o) = n(3) { self.w.ortho = o; } }
 				"tocca" => { let q = self.hud.place(crate::hud::TOP_LEFT, [n(1).unwrap(), n(2).unwrap(), 0.0, 0.0]); self.tap(q[0], q[1]); }
 				"dito" => self.controls.touch(1, Some(v2(n(1).unwrap(), n(2).unwrap())), true),
+				#[cfg(tv)]
+				"tasti" => pad::signal(n(1).unwrap() as u32),
 				"scrivi" => self.menu.address = a[1].to_string(),
 				"stato" => {
 					let p = |k: usize| { let o = &self.w.o[self.w.players[k].obj]; format!("{:.2} {:.2} {}", o.pos.x, o.pos.y, o.spr.as_ref().unwrap().sheet) };
@@ -298,7 +314,7 @@ impl App {
 }
 
 impl EventHandler for App {
-	fn update(&mut self) {}
+	fn update(&mut self) { if self.asleep { std::thread::sleep(std::time::Duration::from_millis(40)); } }
 	fn draw(&mut self) {
 		let now = date::now();
 		// il primo fotogramma prepara i modelli: quel tempo non conta
@@ -315,7 +331,8 @@ impl EventHandler for App {
 			let i = &mut s.input;
 			input = Input { left: input.left | i.left, right: input.right | i.right, up: input.up | i.up, down: input.down | i.down, jump: input.jump | i.jump, fire: input.fire | std::mem::take(&mut i.fire), switch: input.switch | std::mem::take(&mut i.switch), ..input };
 		}
-		if !self.menu.empty() {
+		if self.controls.back_hit { self.back(); }
+		else if !self.menu.empty() {
 			let p = self.controls.pad_pressed();
 			let step = (p & (RIGHT | DOWN) != 0) as i32 - (p & (LEFT | UP) != 0) as i32;
 			if let Some(a) = self.menu.pad(step, p & (JUMP | START) != 0) { self.act(a); }
@@ -326,7 +343,7 @@ impl EventHandler for App {
 		self.w.update(dt, input);
 		let t = self.time();
 		match &mut self.session { Some(s) => s.flush(&mut self.w, t), None => self.w.out.clear() }
-		self.audio.update(&mut self.w);
+		if self.asleep { self.w.sounds.clear(); } else { self.audio.update(&mut self.w); }
 
 		self.view.draw(&self.w, dt);
 		let front = self.w.me == 0 && !WEB && self.menu.first_page();
@@ -357,7 +374,12 @@ impl EventHandler for App {
 		if !repeat { self.controls.key(k, true); }
 	}
 	fn key_up_event(&mut self, k: KeyCode, _: KeyMods) { self.controls.key(k, false); }
-	fn window_minimized_event(&mut self) { self.controls.release(); }
+	fn window_minimized_event(&mut self) {
+		self.controls.release();
+		// sul televisore il gioco resta aperto dietro le altre app: niente musica e niente lavoro
+		if TV { self.asleep = true; self.audio.silence(); }
+	}
+	fn window_restored_event(&mut self) { self.asleep = false; self.last = date::now(); }
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn save(path: &str, w: u32, h: u32, px: &[u8]) {

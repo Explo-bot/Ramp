@@ -4,8 +4,10 @@
 
 ![Ramp! nella versione in Rust](docs/rust-birra.jpg)
 
-**[⬇ Scarica Ramp! per Windows](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp!%20Rust.exe)** (9 MB, versione in Rust): è un file solo, non
-si installa e contiene anche la versione per il browser del telefono.
+**[⬇ Scarica Ramp! per Windows](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp!%20Rust.exe)** (9 MB): è un file solo e non si installa.<br>
+**[⬇ Scarica Ramp! per Amazon Fire TV](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk)** (APK, 15 MB): [come si installa](#installare-lapk-su-fire-tv).
+
+Sono entrambi la versione in Rust, e contengono anche quella per il browser del telefono.
 
 ## La storia
 
@@ -41,20 +43,23 @@ Il livello è pieno di omaggi ai classici da sala giochi. Alcune armi, invece, r
 
 ### Comandi
 
-| | Tastiera | Gamepad |
-|---|---|---|
-| Muoversi, salire e scendere | Frecce | Levetta o croce |
-| Saltare | Spazio | A |
-| Usare l'arma | Invio | X |
-| Cambiare arma | Tab | Y |
+| | Tastiera | Gamepad | Telecomando Fire TV |
+|---|---|---|---|
+| Muoversi, salire e scendere | Frecce | Levetta o croce | Anello |
+| Saltare | Spazio | A | OK o Play/Pausa |
+| Usare l'arma | Invio | X o grilletto destro | Avanti veloce |
+| Cambiare arma | Tab | Y o grilletto sinistro | Indietro veloce o Menu |
+| Tornare al menu (solo Fire TV) | | Indietro, due volte | Indietro, due volte |
 
-Sul telefono compaiono i pulsanti sullo schermo.
+Sul telefono compaiono i pulsanti sullo schermo. Sul Fire TV il controller Bluetooth si abbina dalle impostazioni del
+televisore: non serve configurare nulla nel gioco.
 
 ### In due
 
 - **Due PC** sulla stessa rete: uno sceglie *John waits for Jack*, l'altro *Join a game with Jack*.
-- **PC e telefono**: si inquadra il codice QR del menu e Jack si gioca nel browser, senza installare nulla. La pagina la
-  consegna il gioco stesso, quindi il telefono deve stare sulla **stessa Wi-Fi** del PC.
+- **PC o Fire TV e telefono**: si inquadra il codice QR del menu e Jack si gioca nel browser, senza installare nulla. La pagina la
+  consegna il gioco stesso, quindi il telefono deve stare sulla **stessa Wi-Fi**.
+- **PC e Fire TV**, con la versione in Rust, si trovano fra loro come due PC.
 
 I due giocatori devono usare la stessa versione del gioco: le versioni Unity e quella in Rust non si parlano fra loro.
 Al primo avvio Windows chiede il permesso di usare la rete.
@@ -65,7 +70,7 @@ Al primo avvio Windows chiede il permesso di usare la rete.
 |---|---|---|
 | [`Ramp_Unity6`](Ramp_Unity6) | L'originale convertito all'Unity di oggi | Unity 6.7 (`6000.7.1f1`), grafica 2D |
 | [`Ramp_3D`](Ramp_3D) | Lo stesso progetto Unity, con la grafica in 3D | Unity 6.7 (`6000.7.1f1`), modelli 3D costruiti dal codice |
-| [`Ramp_Rust`](Ramp_Rust) | Il gioco 3D riscritto, senza Unity | Rust, OpenGL, WebAssembly |
+| [`Ramp_Rust`](Ramp_Rust) | Il gioco 3D riscritto, senza Unity | Rust, OpenGL, WebAssembly; Windows e Fire TV |
 
 ### 1. Ramp_Unity6: la conversione dell'originale
 
@@ -90,7 +95,7 @@ decidono posizioni e animazioni.
 menu sono nel repository, e si appoggiano solo a poche piccole librerie aperte per finestra, suoni, gamepad, caratteri e
 immagini. Livello e animazioni sono stati esportati dal progetto Unity, e i movimenti sono confrontati con quelli
 misurati lì. Il risultato è un solo eseguibile di circa 9 MB, contro gli oltre 130 MB di una build Unity. Lo stesso codice
-diventa WebAssembly per il browser del telefono.
+diventa WebAssembly per il browser del telefono e un APK per Amazon Fire TV.
 
 È anche la più curata negli ultimi dettagli. Rispetto alle altre due:
 
@@ -104,9 +109,29 @@ diventa WebAssembly per il browser del telefono.
 
 ## Costruire e provare
 
-Il repository contiene i sorgenti e tutto quello che serve per ricostruire gli eseguibili. Già pronto c'è solo quello
-della versione in Rust: [`Ramp! Rust.exe`](Ramp_Rust/Build/Ramp!%20Rust.exe). Non è firmato, quindi al primo avvio Windows
-può chiedere conferma. Le due versioni Unity vanno costruite.
+Il repository contiene i sorgenti e tutto quello che serve per ricostruire gli eseguibili. Già pronti ci sono solo quelli
+della versione in Rust; le due versioni Unity vanno costruite.
+
+- Windows: [`Ramp! Rust.exe`](Ramp_Rust/Build/Ramp!%20Rust.exe). Non è firmato, quindi al primo avvio Windows può chiedere
+  conferma.
+- Fire TV: [`Ramp-FireTV.apk`](Ramp_Rust/Build/Ramp-FireTV.apk).
+
+### Installare l'APK su Fire TV
+
+Serve un Fire TV con **Fire OS** e OpenGL ES 3. I modelli con Vega OS non accettano APK, e i più vecchi, come il Fire TV
+Stick di seconda generazione, si fermano a OpenGL ES 2.
+
+> L'APK è una prima versione: è stato costruito e controllato sul PC, ma non ancora provato su un Fire TV.
+
+1. Sul Fire TV si apre *Impostazioni > La mia Fire TV > Opzioni sviluppatore*. Se la voce manca, compare premendo sette
+   volte OK sul nome del dispositivo in *Informazioni*.
+2. Si installa dallo store Amazon l'app **Downloader** e, nelle opzioni sviluppatore, le si permette di installare app
+   sconosciute.
+3. In Downloader si scrive l'indirizzo
+   `https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk` e si conferma l'installazione.
+
+In alternativa, da un PC con `adb` e il *Debug ADB* attivo sul televisore: `adb connect <indirizzo del Fire TV>` e poi
+`adb install -r Ramp-FireTV.apk`.
 
 ### Rust
 
@@ -118,9 +143,12 @@ rustup target add wasm32-unknown-unknown
 .\costruisci.ps1
 ```
 
-Lo script costruisce prima la versione web e poi il programma che la contiene: `Build\Ramp! Rust.exe`, un file solo che
+`costruisci.ps1` costruisce prima la versione web e poi il programma che la contiene: `Build\Ramp! Rust.exe`, un file solo che
 non va installato. Le prove automatiche di regole, fisica e rete si lanciano con `cargo test`. Altri dettagli, compreso
 cosa fare se il telefono non si collega, sono in [`LEGGIMI.md`](Ramp_Rust/LEGGIMI.md).
+
+Per l'APK, dopo `costruisci.ps1`, si lancia `costruisci-apk.ps1`: gli strumenti Android che servono sono elencati all'inizio
+dello script. Non servono né Android Studio né Gradle.
 
 ### Unity
 

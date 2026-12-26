@@ -1,5 +1,7 @@
-//! Quello che cambia fra PC e browser e non sta negli altri moduli.
+//! Quello che cambia fra PC, browser e televisore e non sta negli altri moduli.
 pub const WEB: bool = cfg!(target_arch = "wasm32");
+/// Televisore: telecomando o controller, niente tastiera. Per provarlo sul PC: RUSTFLAGS="--cfg tv".
+pub const TV: bool = cfg!(any(target_os = "android", tv));
 
 #[cfg(target_arch = "wasm32")]
 mod js {
@@ -13,9 +15,25 @@ mod js {
 	pub fn ready() { unsafe { ramp_ready() } }
 	/// Quanti punti disegnare rispetto allo schermo (1 = tutti).
 	pub fn scale(k: f32) { unsafe { ramp_scale(k) } }
+	pub fn leave() {}
 }
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(target_os = "android")]
 mod js {
+	use miniquad::native::android::{ACTIVITY, attach_jni_env};
+	/// Chiama un metodo senza argomenti o con un numero dell'attività Java.
+	macro_rules! java { ($name:literal, $sig:literal $(, $a:expr)?) => { unsafe { let env = attach_jni_env(); miniquad::call_void_method!(env, ACTIVITY, $name, $sig $(, $a)?); } } }
+	pub fn touch_device() -> bool { false }
+	/// Il primo fotogramma è pronto: si può togliere la schermata di caricamento.
+	pub fn ready() { java!("ready", "()V") }
+	/// Quanti punti disegnare rispetto a 1280 x 720 (1 = tutti); poi il televisore ingrandisce.
+	pub fn scale(k: f32) { java!("scale", "(I)V", (k * 720.0) as i32) }
+	pub fn leave() { java!("leave", "()V") }
+	#[unsafe(no_mangle)]
+	pub extern "C" fn quad_main() { crate::app::run(); }
+}
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+mod js {
+	pub fn leave() { miniquad::window::quit() }
 	pub fn touch_device() -> bool { false }
 	pub fn ready() {}
 	pub fn scale(_: f32) {}

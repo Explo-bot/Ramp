@@ -8,12 +8,12 @@ use fontdue::Font;
 use miniquad::*;
 use std::collections::HashMap;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", target_os = "android"))]
 const HEAD: &str = "#version 300 es\nprecision highp float;\nprecision highp sampler2D;\n";
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 const HEAD: &str = "#version 140\n";
 const WEB: bool = cfg!(target_arch = "wasm32");
-const MAP: u32 = if WEB { 1024 } else { 2048 };
+const MAP: u32 = if WEB || crate::web::TV { 1024 } else { 2048 };
 
 const VERT: &str = "
 in vec3 a_pos; in vec3 a_n; in vec2 a_uv; in vec4 a_col;

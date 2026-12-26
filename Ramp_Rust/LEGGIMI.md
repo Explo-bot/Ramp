@@ -1,7 +1,7 @@
 # Ramp! in Rust
 
-Lo stesso gioco della versione 3D (`Ramp_3D`), senza Unity: un solo programma in Rust, che diventa sia l'exe per
-Windows sia il WebAssembly per il browser.
+Lo stesso gioco della versione 3D (`Ramp_3D`), senza Unity: un solo programma in Rust, che diventa l'exe per
+Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
 
 - **Giocare**: `Build\Ramp! Rust.exe`. È un file solo: non si installa e si può copiare dove si vuole.
 - **In due**: dal menu `John waits for Jack` su un PC e `Join a game with Jack` sull'altro, oppure si inquadra il
@@ -13,6 +13,9 @@ Windows sia il WebAssembly per il browser.
   non parte, il PC mostra il motivo. Se `Phone found` non compare, il telefono non raggiunge il PC.
 - **Tasti**: frecce, Spazio salta, Invio usa l'arma, Tab cambia arma, F11 o Alt+Invio schermo intero.
 - **Gamepad**: levetta o croce, A salta, X usa l'arma, Y cambia. **Joystick**: pulsanti 1, 2 e 3.
+- **Fire TV** (`Build\Ramp-FireTV.apk`): controller Bluetooth come sopra. Telecomando: anello, OK o Play salta, Avanti
+  veloce usa l'arma, Indietro veloce o Menu la cambia. OK premuto appena lasciato l'anello salta in quella direzione.
+  Indietro due volte torna al menu; dal menu chiude il gioco.
 
 ## Diverso dalle versioni Unity
 
@@ -25,6 +28,13 @@ Windows sia il WebAssembly per il browser.
 
     rustup target add wasm32-unknown-unknown
     .\costruisci.ps1
+
+APK per Fire TV, dopo il comando precedente (gli strumenti che servono sono elencati all'inizio dello script):
+
+    rustup target add armv7-linux-androideabi aarch64-linux-android
+    .\costruisci-apk.ps1
+
+Comandi e menu del televisore si provano anche sul PC con `$env:RUSTFLAGS = '--cfg tv'; cargo run`.
 
 Prove automatiche (regole, fisica e rete): `cargo test`
 
@@ -39,5 +49,6 @@ Prove automatiche (regole, fisica e rete): `cargo test`
 | `net.rs`, `session.rs`, `qr.rs` | collegamento WebSocket, server della pagina, ricerca, partita in due, codice QR |
 | `menu.rs`, `controls.rs`, `audio.rs`, `app.rs` | menu, comandi, suoni, ciclo del gioco |
 | `web/` | pagina e JavaScript per il browser |
+| `android/` | attività Java, manifesto e immagini dell'APK |
 
-Librerie usate: miniquad (finestra e grafica), quad-snd (suoni PC), gilrs (gamepad PC), fontdue (caratteri), png.
+Librerie usate: miniquad (finestra e grafica), quad-snd (suoni PC e TV), gilrs (gamepad PC), fontdue (caratteri), png.

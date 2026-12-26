@@ -2,6 +2,7 @@
 use crate::hud::*;
 use crate::math::*;
 use crate::render::Renderer;
+use crate::web::TV;
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Act { Single, Host, Search, Back, Alone, Join(String), Connect, Again }
@@ -30,8 +31,10 @@ impl Menu {
 		self.focus = matches!(i.map(|i| &self.list[i].what), Some(What::Input));
 		match &self.list[i?].what { What::Button(_, a) => Some(a.clone()), _ => None }
 	}
-	/// Con gamepad e joystick il primo tocco sceglie un pulsante, poi ci si muove con la leva.
+	/// Con gamepad e joystick il primo tocco sceglie un pulsante, poi ci si muove con la leva. Sul televisore, dove non
+	/// c'è altro modo, il primo pulsante è già scelto.
 	pub fn pad(&mut self, step: i32, press: bool) -> Option<Act> {
+		if TV && self.chosen.is_none() { self.chosen = self.list.iter().position(|c| matches!(c.what, What::Button(..))); }
 		let buttons: Vec<usize> = (0..self.list.len()).filter(|&i| matches!(self.list[i].what, What::Button(..))).collect();
 		if buttons.is_empty() || (step == 0 && !press) { return None; }
 		let Some(at) = self.chosen.and_then(|c| buttons.iter().position(|b| *b == c)) else { self.chosen = Some(buttons[0]); return None };

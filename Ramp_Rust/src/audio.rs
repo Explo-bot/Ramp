@@ -39,6 +39,8 @@ mod out {
 pub struct Audio { out: out::Out, last: [f32; 5] }
 impl Audio {
 	pub fn new() -> Audio { Audio { out: out::Out::new(), last: [-1.0; 5] } }
+	/// Ferma i suoni continui: ripartono al prossimo aggiornamento.
+	pub fn silence(&mut self) { for i in 0..self.last.len() { self.last[i] = -1.0; self.out.set_loop(8 + i, -1.0); } }
 	pub fn update(&mut self, w: &mut World) {
 		// chi ascolta è la telecamera del gioco 2D, dieci unità davanti alla scena
 		let cam = w.cam;

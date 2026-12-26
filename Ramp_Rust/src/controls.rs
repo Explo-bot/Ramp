@@ -2,6 +2,8 @@
 //!
 //! Gamepad: levetta sinistra o croce, A salta, X spara, Y cambia arma (anche i grilletti destro e sinistro).
 //! Joystick semplici: leva, pulsante 1 salta, 2 spara, 3 cambia arma.
+//! Televisore: gamepad come sopra; telecomando: anello, OK o play salta, avanti veloce spara, indietro veloce o menu
+//! cambia arma. I tasti li traduce `MainActivity.java`.
 use crate::hud::*;
 use crate::math::*;
 use crate::render::Renderer;
@@ -17,6 +19,11 @@ pub const JUMP: u32 = 16;
 pub const FIRE: u32 = 32;
 pub const SWITCH: u32 = 64;
 pub const START: u32 = 128;
+/// Solo televisore: tasto Indietro, e OK al centro dell'anello del telecomando.
+pub const BACK: u32 = 256;
+pub const OK: u32 = 512;
+/// Il pulsante B del gamepad: torna indietro, ma solo nei menu.
+pub const CANCEL: u32 = 1024;
 
 #[cfg(target_arch = "wasm32")]
 mod pad {
@@ -25,7 +32,21 @@ mod pad {
 	pub struct Pad;
 	impl Pad { pub fn new() -> Pad { Pad } pub fn read(&mut self) -> u32 { unsafe { ramp_pad() } } }
 }
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(any(target_os = "android", tv))]
+pub mod pad {
+	use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+	static NOW: AtomicU32 = AtomicU32::new(0);
+	static HIT: AtomicU32 = AtomicU32::new(0); // premuti dall'ultimo fotogramma, anche se già lasciati
+	pub fn signal(m: u32) { let before = NOW.swap(m, Relaxed); HIT.fetch_or(m & !before, Relaxed); }
+	#[unsafe(no_mangle)]
+	pub extern "C" fn Java_io_github_explobot_ramp_MainActivity_pad(_: *mut std::ffi::c_void, _: *mut std::ffi::c_void, m: i32) { signal(m as u32); }
+	pub struct Pad(super::Remote);
+	impl Pad {
+		pub fn new() -> Pad { Pad(Default::default()) }
+		pub fn read(&mut self) -> u32 { let m = NOW.load(Relaxed) | HIT.swap(0, Relaxed); self.0.read(m, miniquad::date::now()) }
+	}
+}
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", tv)))]
 mod pad {
 	use super::*;
 	use gilrs::*;
@@ -62,6 +83,24 @@ mod pad {
 	}
 }
 
+/// Con un pollice solo non si tengono premuti insieme anello e OK: se OK arriva appena lasciata una direzione, il salto
+/// prosegue da quella parte.
+#[cfg(any(target_os = "android", tv, test))]
+#[derive(Default)]
+pub struct Remote { side: u32, left_at: f64, ok: bool, until: f64 }
+#[cfg(any(target_os = "android", tv, test))]
+impl Remote {
+	pub fn read(&mut self, m: u32, now: f64) -> u32 {
+		let ok = m & OK != 0;
+		let side = m & (LEFT | RIGHT);
+		if ok && !self.ok && side == 0 && self.side != 0 && now - self.left_at < 0.35 { self.until = now + 0.7; }
+		self.ok = ok;
+		if side != 0 { (self.side, self.left_at, self.until) = (side, now, 0.0); }
+		else if m & (UP | DOWN) != 0 { (self.side, self.until) = (0, 0.0); }
+		(m & !OK) | if ok { JUMP } else { 0 } | if now < self.until { self.side } else { 0 }
+	}
+}
+
 /// Croce a sinistra, pulsanti a destra: posizioni dall'angolo in basso, misure del pannello.
 const PAD: V2 = v2(150.0, 140.0);
 const ARROWS: [(u32, V2, f32); 4] = [(LEFT, v2(-82.0, 0.0), 180.0), (RIGHT, v2(82.0, 0.0), 0.0), (UP, v2(0.0, 82.0), 90.0), (DOWN, v2(0.0, -82.0), 270.0)];
@@ -77,9 +116,11 @@ pub struct Controls {
 	held: u32,
 	screen: u32,
 	pub pressed: u32,
+	back: bool,
+	pub back_hit: bool,
 }
 impl Controls {
-	pub fn new() -> Controls { Controls { pad: pad::Pad::new(), keys: HashSet::new(), hit: vec![], touches: HashMap::new(), tapped: vec![], touched: crate::web::touch_device(), held: 0, screen: 0, pressed: 0 } }
+	pub fn new() -> Controls { Controls { pad: pad::Pad::new(), keys: HashSet::new(), hit: vec![], touches: HashMap::new(), tapped: vec![], touched: crate::web::touch_device(), held: 0, screen: 0, pressed: 0, back: false, back_hit: false } }
 	pub fn key(&mut self, k: KeyCode, down: bool) { if down { self.keys.insert(k); self.hit.push(k); } else { self.keys.remove(&k); } }
 	pub fn touch(&mut self, id: u64, at: Option<V2>, start: bool) {
 		self.touched = true;
@@ -97,6 +138,10 @@ impl Controls {
 		let tapped = std::mem::take(&mut self.tapped);
 		self.screen = if playing { self.touches.values().chain(&tapped).fold(0, |m, p| m | under(*p, w, h)) } else { 0 };
 		let pad = self.pad.read();
+		let back = pad & BACK != 0 || !playing && pad & CANCEL != 0;
+		self.back_hit = back && !self.back;
+		self.back = back;
+		let pad = pad & 0xFF;
 		// ogni fonte per conto suo: tenere premuto un tasto non copre il pulsante del gamepad
 		let now = (keys | self.screen) | pad << 8;
 		self.pressed = now & !self.held;

@@ -1,0 +1,26 @@
+# La versione per Fire TV e Android TV: gli stessi sorgenti del PC, costruiti come libreria da `costruisci-apk.ps1`.
+[package]
+name = "ramp-android"
+version = "1.0.0"
+edition = "2024"
+
+[lib]
+name = "ramp"
+path = "../src/main.rs"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+miniquad = "=0.4.11"
+fontdue = "=0.9.5"
+png = "=0.18.1"
+quad-snd = "=0.2.8"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[workspace]
