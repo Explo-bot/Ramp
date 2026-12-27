@@ -26,7 +26,7 @@ fn trace(w: &mut World, n: usize, i: impl Fn(usize) -> Input) -> Vec<V2> {
 	}
 	r
 }
-const NO: Input = Input { left: false, right: false, up: false, down: false, jump: false, fire: false, switch: false, overview: false, digit: 0 };
+const NO: Input = Input { left: false, right: false, up: false, down: false, jump: false, fire: false, switch: false, overview: false, digit: None };
 const RIGHT: Input = Input { right: true, ..NO };
 const LEFT: Input = Input { left: true, ..NO };
 const UP: Input = Input { up: true, ..NO };
@@ -255,19 +255,25 @@ fn cubes_can_be_solved() {
 	println!("mosse minime {far:?}");
 }
 
-/// I tasti da 1 a 9 con l'opzione debug, e soltanto con quella.
+/// I tasti numerici con l'opzione debug, e soltanto con quella.
 #[test]
 fn debug_keys() {
-	let key = |w: &mut World, digit: usize| { w.update(FRAME, Input { digit, ..NO }); };
+	let key = |w: &mut World, digit: usize| { w.update(FRAME, Input { digit: Some(digit), ..NO }); };
 	let mut w = start();
 	let a = john(&w);
-	for n in 1..=9 { key(&mut w, n); }
+	for n in 0..=9 { key(&mut w, n); }
 	run(&mut w, 0.2, NO);
-	assert!(john(&w) == a && w.gui.weapons.is_empty(), "senza opzione non fanno nulla");
+	assert!(john(&w) == a && w.gui.weapons.is_empty() && !w.help, "senza opzione non fanno nulla");
 
 	w.debug = true;
 	for n in 5..=9 { key(&mut w, n); }
-	assert_eq!(w.gui.weapons.iter().map(|a| a.kind).collect::<Vec<_>>(), [2, 0, 1, 6, 4], "moneta, astronave, sasso, botte, ombrello");
+	assert_eq!(w.gui.weapons.iter().map(|a| a.kind).collect::<Vec<_>>(), [2, 0, 1, 5], "moneta, astronave, sasso, invulnerabilità; il 9 non fa nulla");
+	key(&mut w, 0);
+	run(&mut w, 1.0, NO);
+	assert!(w.help && w.gui.weapons.len() == 4, "lo 0 mostra l'elenco");
+	key(&mut w, 0);
+	run(&mut w, 1.0, NO);
+	assert!(!w.help, "e lo toglie");
 	for _ in 0..9 { key(&mut w, 5); }
 	assert_eq!(w.gui.weapons.len(), 8, "come con le casse, al massimo 8");
 
@@ -340,7 +346,7 @@ fn missile_comes_back() {
 		w.debug = true;
 		// tre partite di fila con l'astronave: la terza vale come la prima
 		for round in 0..3 {
-			w.update(FRAME, Input { digit: 3, ..NO });
+			w.update(FRAME, Input { digit: Some(3), ..NO });
 			run(&mut w, 1.0, NO);
 			w.gui.add_weapon(0);
 			run(&mut w, 0.1, Input { fire: true, ..NO });
@@ -367,7 +373,7 @@ fn missile_comes_back() {
 fn missile_sticks_to_the_ship() {
 	let mut w = start();
 	w.debug = true;
-	w.update(FRAME, Input { digit: 3, ..NO });
+	w.update(FRAME, Input { digit: Some(3), ..NO });
 	run(&mut w, 1.0, NO);
 	w.gui.add_weapon(0);
 	run(&mut w, 0.1, Input { fire: true, ..NO });

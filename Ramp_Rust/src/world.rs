@@ -17,7 +17,7 @@ pub enum Loop { Steps, Flashing, Music, Aliens, Birds }
 pub struct Sound { pub sfx: Sfx, pub at: V2, pub reach: f32, pub volume: f32 }
 
 #[derive(Clone, Copy, Default, Debug)]
-pub struct Input { pub left: bool, pub right: bool, pub up: bool, pub down: bool, pub jump: bool, pub fire: bool, pub switch: bool, pub overview: bool, pub digit: usize }
+pub struct Input { pub left: bool, pub right: bool, pub up: bool, pub down: bool, pub jump: bool, pub fire: bool, pub switch: bool, pub overview: bool, pub digit: Option<usize> }
 
 /// Messaggi fra i due giocatori.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -80,6 +80,8 @@ pub struct World {
 	pub focus: V2,
 	pub fixed_camera: bool,
 	pub debug: bool,
+	/// Con il debug: elenco dei tasti in sovraimpressione.
+	pub help: bool,
 	rob: Rob,
 	pub cubes: Vec<Cube>,
 	rnd_cube: bool,
@@ -103,7 +105,7 @@ impl World {
 			scene_count: o.len(), next_uid: o.len() as u32 + 1, prefabs: lib.prefabs.clone(), masks, touching: Vec::new(), now: 0.0, fixed: 0.0, acc: 0.0,
 			me: 0, role: Role::Menu, players: [Player::new(john, 1, o[john].pos), Player::new(jack, 2, o[jack].pos)], gui: Gui::default(), input: Input::default(), gunning: false,
 			rng: Rng(seed | 1), out: Vec::new(), linked: false, next_net: 0, sounds: Vec::new(), loops: [false, false, false, true, true], music_volume: 0.15,
-			cam: v2(67.37668, 83.38639), ortho: VIEW, focus: V2::default(), fixed_camera: false, debug: false,
+			cam: v2(67.37668, 83.38639), ortho: VIEW, focus: V2::default(), fixed_camera: false, debug: false, help: false,
 			rob: Rob { state: 1, prev: 1, vel: v2(-2.0, 0.0), prev_vel: 2.5, scale_x: -0.9, prev_scale: 1.0, t: 0.0, cry: 0.0, quake: 0.0, earth: o[earth].pos, last: 0 },
 			cubes: Vec::new(), rnd_cube: false, rc: Rc_::default(), aliens: 20, pig_max: -1000.0, pig_arrow: 0, pig_acc: 0.0, arcade_near: false, arcade_opac: 0.0, ended: false,
 			i_rob: rob, i_earth: earth, i_pengo: find("Pengo"), i_pig: find("MrPig"), i_ship, i_laser: find("Laser"), i_rc: find("RC"), i_arcade: find("Arcade"),

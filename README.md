@@ -55,9 +55,9 @@ Il livello è pieno di omaggi ai classici da sala giochi. Alcune armi, invece, r
 Sul telefono compaiono i pulsanti sullo schermo. Sul Fire TV il controller Bluetooth si abbina dalle impostazioni del
 televisore: non serve configurare nulla nel gioco.
 
-Per provare il livello su PC c'è l'opzione `debug` (la usa [`Ramp! Rust debug.bat`](Ramp_Rust/Build/Ramp!%20Rust%20debug.bat), da tenere accanto all'exe): i tasti da `1` a `4` portano al cubo, alla
-piattaforma prima del maiale, a quella degli invasori spaziali e alla porta finale; da `5` a `9` aggiungono una moneta,
-un'astronave, un sasso, una botte e un ombrello.
+Per provare il livello su PC c'è l'opzione `debug` (la usa [`Ramp! Rust debug.bat`](Ramp_Rust/Build/Ramp!%20Rust%20debug.bat), da tenere accanto all'exe): il tasto `0` mostra e
+toglie l'elenco dei tasti; da `1` a `4` si va al cubo, alla piattaforma prima del maiale, a quella degli invasori spaziali
+e alla porta finale; da `5` a `8` si aggiungono una moneta, un'astronave, un sasso e l'invulnerabilità.
 
 ### In due
 

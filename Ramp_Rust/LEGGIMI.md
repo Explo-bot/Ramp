@@ -18,8 +18,10 @@ Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
 - **A livello finito** compare il pulsante per ricominciare: `R`, un clic o un tocco, Start sul gamepad, OK sul televisore.
   In due può premerlo anche Jack: la partita riparte per tutti e due senza ricollegarsi.
 - **Debug**: avviando `Build\Ramp! Rust debug.bat`, o l'exe con l'opzione `debug`, i tasti numerici servono a provare il
-  livello. `1` porta al cubo, `2` alla piattaforma prima del maiale con le frecce, `3` a quella degli invasori spaziali, `4` accanto alla porta
-  finale. `5` aggiunge una moneta, `6` un'astronave, `7` un sasso, `8` una botte, `9` un ombrello, fino a 8 oggetti.
+  livello. `0` mostra l'elenco dei tasti sullo schermo, e premuto di nuovo lo toglie. `1` porta al cubo, `2` alla piattaforma
+  prima del maiale con le frecce, `3` a quella degli invasori spaziali, `4` accanto alla porta finale. `5` aggiunge una
+  moneta, `6` un'astronave, `7` un sasso, `8` l'invulnerabilità, fino a 8 oggetti. Ombrello, botte e bomba non ci sono:
+  in questo livello non fanno nulla.
 - **Gamepad**: levetta o croce, A salta, X usa l'arma, Y cambia. **Joystick**: pulsanti 1, 2 e 3.
 - **Fire TV** (`Build\Ramp-FireTV.apk`): controller Bluetooth come sopra. Telecomando: anello, OK o Play salta, Avanti
   veloce usa l'arma, Indietro veloce o Menu la cambia. OK premuto appena lasciato l'anello salta in quella direzione.

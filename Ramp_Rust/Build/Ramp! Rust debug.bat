@@ -1,3 +1,3 @@
 @echo off
-rem Avvia Ramp! con i tasti di prova da 1 a 9 (spiegati in LEGGIMI.md)
+rem Avvia Ramp! con i tasti di prova: 0 ne mostra l'elenco
 start "" "%~dp0Ramp! Rust.exe" debug

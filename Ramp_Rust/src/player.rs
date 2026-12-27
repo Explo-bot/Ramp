@@ -24,6 +24,13 @@ enum Mode { #[default] None, Standing, Walking, Jumping, Climbing, Falling, Fall
 
 /// Stati: 0 fermo, 1 cammina, 2 salta, 3 si arrampica, 4 fermo sulla scala, 5 beve, 6 fa pipì, 7 cubo, 8 non ancora fatto, 9 telecomando, 10 vola, -1 cade, -2 svenuto,
 /// -3 svanisce (solo Jack)
+/// Tasti della modalità debug, da 1 in poi: i posti dove andare e gli oggetti (con il loro numero). Ombrello, botte e bomba
+/// mancano perché in questo livello non fanno nulla; la lattina si ottiene con la moneta.
+pub const CHEATS: [(&str, Option<i32>); 8] = [
+	("Cubes", None), ("Before Mr Pig", None), ("Space invaders", None), ("Final door", None),
+	("Coin", Some(2)), ("Spaceship", Some(0)), ("Stone", Some(1)), ("Invulnerability", Some(5)),
+];
+
 #[derive(Default, Clone, Debug)]
 pub struct Player {
 	pub obj: usize,
@@ -197,7 +204,7 @@ impl World {
 			}
 			if self.debug {
 				if input.overview { self.fixed_camera = !self.fixed_camera; }
-				self.cheat(k, input.digit);
+				if let Some(d) = input.digit { self.cheat(k, d); }
 			}
 			if self.fixed_camera {
 				self.focus = v2(25.0, 27.0);
@@ -214,16 +221,16 @@ impl World {
 			if x != p.x { let s = self.o[i].stepped; self.set_pos(i, v2(x, p.y)); self.o[i].stepped = s; }
 		}
 	}
-	/// Tasti della modalità debug: da 1 a 4 portano il giocatore in un punto del livello, da 5 a 9 aggiungono un oggetto.
+	/// Tasti della modalità debug: 0 mostra o toglie l'elenco, gli altri sono quelli di `CHEATS`.
 	fn cheat(&mut self, k: usize, digit: usize) {
 		let door = self.o.iter().position(|o| matches!(o.kind, Kind::End)).unwrap();
 		match digit {
+			0 => self.help = !self.help,
 			1 => self.teleport(k, self.o[self.i_pengo].pos + v2(0.0, 24.0)), // dove arriva la mongolfiera
 			2 => self.teleport(k, v2(-46.0, 18.0)), // l'ultima piattaforma fuori dal tiro di Mr Pig
 			3 => self.teleport(k, self.o[self.i_rc].pos), // il telecomando dell'astronave
 			4 => self.teleport(k, self.o[door].pos + v2(-8.0, -2.0)), // accanto: toccarla finisce il livello
-			5..=9 if self.gui.weapons.len() < 8 => self.gui.add_weapon([2, 0, 1, 6, 4][digit - 5]),
-			_ => {}
+			_ => if let (Some((_, Some(w))), true) = (CHEATS.get(digit - 1), self.gui.weapons.len() < 8) { self.gui.add_weapon(*w); },
 		}
 	}
 	/// Sposta il giocatore interrompendo quello che stava facendo.

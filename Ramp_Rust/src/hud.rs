@@ -2,6 +2,7 @@
 //! alta 576 e vengono scalate con quella vera, come nel gioco originale.
 use crate::gui::{Gui, Look};
 use crate::math::*;
+use crate::player::CHEATS;
 use crate::render::{Flat, Renderer};
 use miniquad::TextureId;
 
@@ -74,6 +75,25 @@ impl Hud {
 			}
 		}
 	}
+	/// Elenco dei tasti della modalità debug, sotto i punti.
+	pub fn cheats(&mut self, r: &mut Renderer, me: usize) {
+		let white = r.white();
+		let q = self.place(TOP_LEFT, [14.0, 84.0, 222.0, 40.0 + 28.0 * CHEATS.len() as f32]);
+		self.image(white, q, rgba(1.0, 1.0, 1.0, 0.93));
+		let mut line = |y: f32, key: &str, s: &str, icon: Option<i32>| {
+			for (s, x, c) in [(key, 26.0, 0xFF423F), (s, 50.0, 0x202830)] {
+				let q = self.place(TOP_LEFT, [x, y, 0.0, 0.0]);
+				self.text(r, s, 21.0, [q[0], q[1]], Align::Left, 0.5, hex(c));
+			}
+			if let Some(w) = icon {
+				let q = self.place(TOP_LEFT, [200.0, y - 13.0, 26.0, 26.0]);
+				let t = weapon(r, w, me);
+				self.image(t, q, WHITE);
+			}
+		};
+		line(104.0, "0", "Hide this list", None);
+		for (i, (s, w)) in CHEATS.iter().enumerate() { line(132.0 + 28.0 * i as f32, &(i + 1).to_string(), s, *w); }
+	}
 	/// Punti, messaggi e armi raccolte.
 	pub fn game(&mut self, r: &mut Renderer, g: &Gui, me: usize, menu: bool) {
 		let white = r.white();
@@ -88,7 +108,6 @@ impl Hud {
 		let dx = 48.0 * n as f32 + 4.0;
 		let q = self.place(TOP, [-dx / 2.0, 2.0, dx, 52.0]);
 		self.image(white, q, rgba(1.0, 1.0, 1.0, 0.56));
-		let icons = ["Starship", "Rock", "Doblon", "Grog Can", "Umbrella", if me == 2 { "InvJack" } else { "InvJohn" }, "Barrel", "bOMB"];
 		for (i, w) in g.weapons.iter().enumerate() {
 			let x = 48.0 * i as f32 + 4.0 - dx / 2.0;
 			// nei vecchi componenti 0,5 era il valore neutro
@@ -97,7 +116,7 @@ impl Hud {
 			let q = self.place(TOP, [x, 6.0, 44.0, 44.0]);
 			self.image(white, q, c);
 			let q = self.place(TOP, [x + 2.0, 8.0, 40.0, 40.0]);
-			let t = r.texture(&format!("foto:{}", icons[w.kind.clamp(0, 7) as usize]));
+			let t = weapon(r, w.kind, me);
 			self.image(t, q, WHITE);
 			if g.selected == Some(i) {
 				// cornice dell'oggetto scelto: sopra, sotto, a sinistra e a destra
@@ -109,4 +128,9 @@ impl Hud {
 			}
 		}
 	}
+}
+/// Immagine di un oggetto raccolto; quella dell'invulnerabilità è diversa per John e per Jack.
+fn weapon(r: &mut Renderer, kind: i32, me: usize) -> TextureId {
+	let icons = ["Starship", "Rock", "Doblon", "Grog Can", "Umbrella", if me == 2 { "InvJack" } else { "InvJohn" }, "Barrel", "bOMB"];
+	r.texture(&format!("foto:{}", icons[kind.clamp(0, 7) as usize]))
 }

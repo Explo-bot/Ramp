@@ -255,9 +255,9 @@ impl App {
 	}
 	/// Partita nuova, senza passare dal menu e senza perdere il collegamento.
 	fn restart(&mut self) {
-		let (me, linked, volume) = (self.w.me, self.w.linked, self.w.music_volume);
+		let (me, linked, volume, help) = (self.w.me, self.w.linked, self.w.music_volume, self.w.help);
 		self.w = World::new(&self.lib, (self.time() * 1000.0) as u64 + 7);
-		(self.w.linked, self.w.music_volume) = (linked, volume);
+		(self.w.linked, self.w.music_volume, self.w.help) = (linked, volume, help);
 		self.view.reset();
 		self.play(me);
 		if me == 1 { if let Some(s) = &mut self.session { s.restart(); } }
@@ -338,7 +338,7 @@ impl App {
 				"spara" => s.input.fire = true,
 				"cambia" => s.input.switch = true,
 				"vai" => { let i = self.w.players[self.w.me.max(1) - 1].obj; self.w.set_pos(i, v2(n(1).unwrap(), n(2).unwrap())); }
-				"cifra" => { let k = DIGITS[n(1).unwrap() as usize - 1][0]; self.controls.key(k, true); self.controls.key(k, false); }
+				"cifra" => { let k = DIGITS[n(1).unwrap() as usize][0]; self.controls.key(k, true); self.controls.key(k, false); }
 				"ricomincia" => self.key_down_event(KeyCode::R, KeyMods::default(), false),
 				"arma" => self.w.gui.add_weapon(n(1).unwrap() as i32),
 				// fa cadere da quell'altezza la cassa più vicina a x
@@ -411,6 +411,7 @@ impl EventHandler for App {
 		self.view.draw(&self.w, dt);
 		let front = self.w.me == 0 && !WEB && self.menu.first_page();
 		self.hud.game(&mut self.view.r, &self.w.gui, self.w.me, front);
+		if self.w.help { self.hud.cheats(&mut self.view.r, self.w.me); }
 		#[cfg(not(target_arch = "wasm32"))]
 		self.corner_qr();
 		self.menu.draw(&mut self.hud, &mut self.view.r, t);

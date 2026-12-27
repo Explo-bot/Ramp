@@ -107,9 +107,9 @@ const PAD: V2 = v2(150.0, 140.0);
 const ARROWS: [(u32, V2, f32); 4] = [(LEFT, v2(-82.0, 0.0), 180.0), (RIGHT, v2(82.0, 0.0), 0.0), (UP, v2(0.0, 82.0), 90.0), (DOWN, v2(0.0, -82.0), 270.0)];
 const BUTTONS: [(u32, V2, f32, &str); 3] = [(JUMP, v2(110.0, 110.0), 140.0, "JUMP"), (FIRE, v2(255.0, 90.0), 110.0, "FIRE"), (SWITCH, v2(100.0, 250.0), 100.0, "SWITCH")];
 
-/// Le cifre da 1 a 9, sopra le lettere e nel tastierino.
-pub const DIGITS: [[KeyCode; 2]; 9] = [
-	[KeyCode::Key1, KeyCode::Kp1], [KeyCode::Key2, KeyCode::Kp2], [KeyCode::Key3, KeyCode::Kp3],
+/// Le cifre da 0 a 9, sopra le lettere e nel tastierino.
+pub const DIGITS: [[KeyCode; 2]; 10] = [
+	[KeyCode::Key0, KeyCode::Kp0], [KeyCode::Key1, KeyCode::Kp1], [KeyCode::Key2, KeyCode::Kp2], [KeyCode::Key3, KeyCode::Kp3],
 	[KeyCode::Key4, KeyCode::Kp4], [KeyCode::Key5, KeyCode::Kp5], [KeyCode::Key6, KeyCode::Kp6],
 	[KeyCode::Key7, KeyCode::Kp7], [KeyCode::Key8, KeyCode::Kp8], [KeyCode::Key9, KeyCode::Kp9],
 ];
@@ -141,7 +141,7 @@ impl Controls {
 	pub fn read(&mut self, playing: bool, w: f32, h: f32) -> Input {
 		let hit = std::mem::take(&mut self.hit);
 		let on = |k: KeyCode| self.keys.contains(&k) || hit.contains(&k);
-		let digit = hit.iter().find_map(|k| DIGITS.iter().position(|d| d.contains(k))).map_or(0, |n| n + 1);
+		let digit = hit.iter().find_map(|k| DIGITS.iter().position(|d| d.contains(k)));
 		let mut keys = 0;
 		for (k, b) in [(KeyCode::Left, LEFT), (KeyCode::Right, RIGHT), (KeyCode::Up, UP), (KeyCode::Down, DOWN), (KeyCode::Space, JUMP), (KeyCode::Enter, FIRE), (KeyCode::KpEnter, FIRE), (KeyCode::Tab, SWITCH)] { if on(k) { keys |= b; } }
 		let tapped = std::mem::take(&mut self.tapped);
