@@ -49,6 +49,8 @@ pub const ROCK: usize = 6;
 
 const SMOOTH: f32 = 0.08;
 const VIEW: f32 = 22.0;
+/// Velocità massima del missile: a ogni passo deve avanzare meno dello spessore di alieni, piattaforme e bordo in alto, se no li salta.
+const MISSILE: f32 = 70.0;
 
 pub struct World {
 	pub o: Vec<Obj>,
@@ -85,7 +87,7 @@ pub struct World {
 	aliens: i32,
 	pig_max: f32, pig_arrow: i32, pig_acc: f32,
 	arcade_near: bool, arcade_opac: f32,
-	ended: bool,
+	pub ended: bool,
 	pub i_rob: usize, pub i_earth: usize, pub i_pengo: usize, pub i_pig: usize, pub i_ship: usize, pub i_laser: usize, pub i_rc: usize, pub i_arcade: usize, pub i_aliens: usize, pub i_gui: usize, pub i_birds: usize,
 }
 
@@ -614,6 +616,10 @@ impl World {
 				if self.input.jump { self.set_kinematic(self.i_laser, false); }
 				self.set_pos(self.i_laser, p);
 			}
+			// la velocità resta da un colpo all'altro: senza un limite il missile usciva dal mondo e non tornava più
+			let l = self.i_laser;
+			self.vel(l).y = self.vel(l).y.min(MISSILE);
+			if self.o[l].pos.y > 120.0 { self.set_kinematic(l, true); }
 		}
 		self.rc.opac = toward(self.rc.opac, if self.rc.near && !self.rc.act { 1.0 } else { 0.0 }, 0.04);
 	}
@@ -622,6 +628,8 @@ impl World {
 		self.rc.act = on;
 		for i in [self.i_ship, self.i_laser] { self.set_pos(i, v2(0.0, 56.0)); self.o[i].spr.as_mut().unwrap().on = on; }
 		self.rc.ship = v2(0.0, 56.0);
+		self.set_kinematic(self.i_laser, true);
+		*self.vel(self.i_laser) = V2::default();
 		self.o[self.i_rc].spr.as_mut().unwrap().on = !on;
 	}
 

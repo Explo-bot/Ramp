@@ -15,6 +15,8 @@ Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
   resta valido anche a partita cominciata. Quando il telefono apre la pagina il PC scrive `Phone found`; se poi il gioco
   non parte, il PC mostra il motivo. Se `Phone found` non compare, il telefono non raggiunge il PC.
 - **Tasti**: frecce, Spazio salta, Invio usa l'arma, Tab cambia arma, F11 o Alt+Invio schermo intero.
+- **A livello finito** compare il pulsante per ricominciare: `R`, un clic o un tocco, Start sul gamepad, OK sul televisore.
+  In due può premerlo anche Jack: la partita riparte per tutti e due senza ricollegarsi.
 - **Debug**: avviando `Build\Ramp! Rust debug.bat`, o l'exe con l'opzione `debug`, i tasti numerici servono a provare il
   livello. `1` porta al cubo, `2` alla piattaforma prima del maiale con le frecce, `3` a quella degli invasori spaziali, `4` accanto alla porta
   finale. `5` aggiunge una moneta, `6` un'astronave, `7` un sasso, `8` una botte, `9` un ombrello, fino a 8 oggetti.

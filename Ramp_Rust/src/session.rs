@@ -13,13 +13,15 @@ const SPAWN: u8 = 4;
 const RPC: u8 = 5;
 const STATE: u8 = 6;
 const PING: u8 = 7;
+/// Da Jack: vuole ricominciare. Da John: si ricomincia.
+const RESTART: u8 = 8;
 /// Da cambiare insieme ai messaggi o al livello: due giochi diversi non si capirebbero.
-const PROTOCOL: u32 = 0x5241_0002;
+const PROTOCOL: u32 = 0x5241_0003;
 const SEND_EVERY: f64 = 1.0 / 30.0;
 const REFRESH_EVERY: f64 = 1.0; // ogni tanto si rimanda tutto
 const TIMEOUT: f64 = 8.0;
 
-pub enum Note { Joined, Left(String) }
+pub enum Note { Joined, Left(String), Restart }
 
 type Key = (u32, u8);
 pub struct Session {
@@ -118,6 +120,18 @@ impl Session {
 	pub fn join(address: &str, now: f64) -> Option<Session> { Link::connect(address).map(|l| Session::new(false, Some(l), now)) }
 
 	pub fn is_server(&self) -> bool { self.server }
+	/// Una partita nuova con lo stesso collegamento. Jack può solo chiederla; quando John la comincia, Jack azzera il suo
+	/// mondo e si ripresenta: fino ad allora i suoi messaggi, che parlano della partita vecchia, non contano.
+	pub fn restart(&mut self) {
+		if self.server {
+			self.buffered.clear();
+			self.pending.clear();
+			self.events.clear();
+		}
+		if !self.ready { return; }
+		self.events.push(Pack::new(RESTART).0);
+		if self.server { self.ready = false; }
+	}
 	fn lost(&mut self, w: &mut World) -> Option<Note> {
 		let was = std::mem::replace(&mut self.ready, false);
 		self.link = None;
@@ -193,6 +207,14 @@ impl Session {
 				let p = r.v2()?;
 				if let Some(i) = w.by_net(id) { if !w.is_mine(i) { w.move_to(i, p); } }
 			},
+			RESTART if self.server => if w.ended { return Some(Note::Restart); },
+			RESTART => {
+				self.ready = false;
+				self.pending.clear();
+				self.events.clear();
+				self.events.push(Pack::new(HELLO).u32(PROTOCOL).0);
+				return Some(Note::Restart);
+			}
 			_ => {}
 		}
 		None

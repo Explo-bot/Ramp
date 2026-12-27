@@ -65,7 +65,7 @@ impl View {
 pub struct App {
 	w: World, lib: data::Library, view: View, hud: Hud, audio: Audio, controls: Controls, menu: Menu,
 	session: Option<Session>, #[cfg(not(target_arch = "wasm32"))] search: Option<crate::net::Search>,
-	goodbye: Option<String>, last: f64, start: f64, full: bool, frames: u32, speed: Speed, leave_until: f64, asleep: bool,
+	goodbye: Option<String>, last: f64, start: f64, full: bool, frames: u32, speed: Speed, leave_until: f64, restart_at: f64, asleep: bool,
 	#[cfg(not(target_arch = "wasm32"))] url: String, #[cfg(not(target_arch = "wasm32"))] url_at: f64,
 	#[cfg(not(target_arch = "wasm32"))] script: Option<Script>,
 }
@@ -85,7 +85,7 @@ impl App {
 		let mut a = App {
 			w, lib, view: View::new(), hud: Hud::new(), audio: Audio::new(), controls: Controls::new(), menu: Menu::default(), session: None,
 			#[cfg(not(target_arch = "wasm32"))] search: None,
-			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false }, leave_until: 0.0, asleep: false,
+			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false }, leave_until: 0.0, restart_at: 0.0, asleep: false,
 			#[cfg(not(target_arch = "wasm32"))] url: String::new(), #[cfg(not(target_arch = "wasm32"))] url_at: 0.0,
 			#[cfg(not(target_arch = "wasm32"))] script: script(),
 		};
@@ -205,6 +205,8 @@ impl App {
 			Act::Join(address) => self.join(&address),
 			Act::Connect => { let a = self.menu.address.clone(); self.join(&a); }
 			Act::Again => self.join(""),
+			// Jack lo chiede a John, che ricomincia per tutti e due
+			Act::Restart => if self.w.is_client() { if let Some(s) = &mut self.session { s.restart(); } } else { self.restart(); }
 		}
 	}
 	#[cfg(not(target_arch = "wasm32"))]
@@ -229,18 +231,19 @@ impl App {
 	fn network(&mut self) {
 		let now = self.time();
 		#[cfg(not(target_arch = "wasm32"))]
-		if let Some(m) = self.session.as_ref().filter(|s| !s.ready).and_then(|s| s.host.as_ref()).and_then(|h| h.news()) { self.w.gui.fading(&m, 6.0, self.w.now); }
+		if let Some(m) = self.session.as_ref().filter(|s| !s.ready).and_then(|s| s.host.as_ref()).and_then(|h| h.news()) { self.tell(&m, 6.0); }
 		while let Some(s) = &mut self.session {
 			let Some(note) = s.update(&mut self.w, now) else { break };
 			let server = !self.w.is_client() && self.w.linked && !WEB && s.is_server();
 			match note {
 				Note::Joined if server => {
-					if self.w.me != 0 { self.w.gui.fading("Jack is here !", 3.0, self.w.now); } else { self.play(1); }
+					if self.w.me != 0 { self.tell("Jack is here !", 3.0); } else { self.play(1); }
 					self.w.gui.points_jack = 0;
 					self.session.as_mut().unwrap().welcome(&mut self.w);
 				}
 				Note::Joined => self.play(2),
-				Note::Left(m) if server => self.w.gui.fading(&m, 3.0, self.w.now),
+				Note::Restart => self.restart(),
+				Note::Left(m) if server => self.tell(&m, 3.0),
 				Note::Left(m) if self.w.me == 0 => self.no_game(&m),
 				Note::Left(m) => {
 					// la partita era di John: si torna al menu
@@ -250,6 +253,26 @@ impl App {
 			}
 		}
 	}
+	/// Partita nuova, senza passare dal menu e senza perdere il collegamento.
+	fn restart(&mut self) {
+		let (me, linked, volume) = (self.w.me, self.w.linked, self.w.music_volume);
+		self.w = World::new(&self.lib, (self.time() * 1000.0) as u64 + 7);
+		(self.w.linked, self.w.music_volume) = (linked, volume);
+		self.view.reset();
+		self.play(me);
+		if me == 1 { if let Some(s) = &mut self.session { s.restart(); } }
+	}
+	/// A livello finito, dopo un momento, compare il pulsante per ricominciare.
+	fn offer_restart(&mut self) {
+		let now = self.time();
+		if self.w.me == 0 || !self.w.ended { self.restart_at = 0.0; return; }
+		if self.restart_at == 0.0 { self.restart_at = now + 1.5; }
+		if now < self.restart_at || !self.menu.empty() { return; }
+		let label = if TV { "Press OK to play again" } else if self.controls.touched { "Tap here to play again" } else { "Press R to play again" };
+		self.menu.center([0.0, 205.0, 300.0, 46.0], label, Act::Restart);
+	}
+	/// Messaggio che passa; a livello finito resta il punteggio.
+	fn tell(&mut self, m: &str, sec: f64) { if !self.w.ended { self.w.gui.fading(m, sec, self.w.now); } }
 	/// Chiude la partita e torna al menu.
 	fn home(&mut self) {
 		self.stop();
@@ -316,6 +339,7 @@ impl App {
 				"cambia" => s.input.switch = true,
 				"vai" => { let i = self.w.players[self.w.me.max(1) - 1].obj; self.w.set_pos(i, v2(n(1).unwrap(), n(2).unwrap())); }
 				"cifra" => { let k = DIGITS[n(1).unwrap() as usize - 1][0]; self.controls.key(k, true); self.controls.key(k, false); }
+				"ricomincia" => self.key_down_event(KeyCode::R, KeyMods::default(), false),
 				"arma" => self.w.gui.add_weapon(n(1).unwrap() as i32),
 				// fa cadere da quell'altezza la cassa più vicina a x
 				"cassa" => {
@@ -369,7 +393,9 @@ impl EventHandler for App {
 		}
 		if self.controls.back_hit { self.back(); }
 		else if !self.menu.empty() {
+			// in partita c'è solo il pulsante per ricominciare, e A serve ancora a saltare; il telecomando ha solo OK
 			let p = self.controls.pad_pressed();
+			let p = if self.w.me == 0 || TV { p } else if p & START != 0 { self.act(Act::Restart); 0 } else { 0 };
 			let step = (p & (RIGHT | DOWN) != 0) as i32 - (p & (LEFT | UP) != 0) as i32;
 			if let Some(a) = self.menu.pad(step, p & (JUMP | START) != 0) { self.act(a); }
 		}
@@ -377,6 +403,7 @@ impl EventHandler for App {
 		self.searching();
 		self.network();
 		self.w.update(dt, input);
+		self.offer_restart();
 		let t = self.time();
 		match &mut self.session { Some(s) => s.flush(&mut self.w, t), None => self.w.out.clear() }
 		if self.asleep { self.w.sounds.clear(); } else { self.audio.update(&mut self.w); }
@@ -409,6 +436,7 @@ impl EventHandler for App {
 		if !WEB && !repeat && (k == KeyCode::F11 || (k == KeyCode::Enter && m.alt)) { self.full = !self.full; window::set_fullscreen(self.full); return; }
 		if k == KeyCode::V && m.ctrl { if let Some(s) = window::clipboard_get() { self.menu.paste(&s); } }
 		if k == KeyCode::Backspace || (k == KeyCode::Enter && !repeat) { if let Some(a) = self.menu.edit(k == KeyCode::Backspace) { self.act(a); return; } }
+		if k == KeyCode::R && !repeat && self.w.ended && !self.menu.empty() { self.act(Act::Restart); return; }
 		if !repeat { self.controls.key(k, true); }
 	}
 	fn key_up_event(&mut self, k: KeyCode, _: KeyMods) { self.controls.key(k, false); }

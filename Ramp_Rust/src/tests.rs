@@ -332,6 +332,37 @@ fn space_invaders() {
 	assert!(!w.gunning && w.gui.weapons.is_empty() && w.players[0].state == 0);
 }
 
+/// Il missile torna sempre sulla punta, anche dopo tanti colpi, e non salta né gli alieni né il bordo in alto.
+#[test]
+fn missile_comes_back() {
+	for style in 0..4 {
+		let mut w = start();
+		w.debug = true;
+		// tre partite di fila con l'astronave: la terza vale come la prima
+		for round in 0..3 {
+			w.update(FRAME, Input { digit: 3, ..NO });
+			run(&mut w, 1.0, NO);
+			w.gui.add_weapon(0);
+			run(&mut w, 0.1, Input { fire: true, ..NO });
+			assert!(w.gunning);
+			let (mut shots, mut resting, mut away, mut t) = (0, true, 0.0f32, 0.0f32);
+			while w.gunning {
+				let side = (t * [0.0, 0.3, 0.11, 0.7][style]) as i32 % 2;
+				w.update(FRAME, Input { left: style > 0 && side == 0, right: style > 0 && side == 1, jump: true, ..NO });
+				t += FRAME;
+				let now = w.kinematic(w.i_laser);
+				if resting && !now { shots += 1; }
+				away = if now { 0.0 } else { away + FRAME };
+				resting = now;
+				assert!(away < 2.0 && w.o[w.i_laser].pos.y < 95.0, "missile perso dopo {shots} colpi");
+			}
+			println!("stile {style}, partita {round}: {shots} colpi in {t:.0} s, punti {}", w.gui.points);
+			assert!(shots > 50 || t < 39.0);
+			if !w.o[w.i_rc].alive { break; } // alieni finiti
+		}
+	}
+}
+
 // ---- rete: due mondi in questo stesso programma, collegati davvero attraverso la porta del gioco ----
 
 use crate::net::{base64, sha1, Search};
@@ -339,12 +370,23 @@ use crate::session::{Note, Session};
 
 struct Side { w: World, s: Session, notes: Vec<String> }
 impl Side {
+	fn restart(&mut self) {
+		let me = self.w.me;
+		let now = self.w.now; // qui è anche l'orologio della rete, che non riparte
+		self.w = World::new(&library(), 99);
+		(self.w.now, self.w.fixed) = (now, now);
+		self.w.linked = true;
+		self.w.play(me);
+		if me == 1 { self.s.restart(); }
+		self.notes.push("ancora".into());
+	}
 	fn step(&mut self, t: f64, i: Input) {
 		while let Some(n) = self.s.update(&mut self.w, t) {
 			match n {
 				Note::Joined if self.s.is_server() => { self.w.play(1); self.s.welcome(&mut self.w); self.notes.push("Jack".into()); }
 				Note::Joined => { self.w.play(2); self.notes.push("John".into()); }
 				Note::Left(m) => self.notes.push(m),
+				Note::Restart => self.restart(),
 			}
 		}
 		self.w.update(FRAME, i);
@@ -484,6 +526,32 @@ fn two_players() {
 	let mut third = Side { w: World::new(&lib, 3), s: Session::join("127.0.0.1", t).unwrap(), notes: vec![] };
 	for _ in 0..60 { both(&mut john, &mut jack, FRAME, NO, NO); let t = john.w.now as f64; third.step(t, NO); }
 	assert_eq!(third.notes, ["Can't join the game"]);
+
+	// a livello finito Jack chiede di ricominciare: partita nuova per tutti e due, con lo stesso collegamento
+	jack.s.restart();
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	assert_eq!(jack.notes, ["John"], "a metà partita la richiesta non vale");
+	let door = jack.w.o.iter().position(|o| matches!(o.kind, Kind::End)).unwrap();
+	let p = jack.w.o[door].pos;
+	jack.w.set_pos(o2, p);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	assert!(john.w.ended && jack.w.ended && john.w.gui.text.contains("Jack finished the level"), "{}", john.w.gui.text);
+	jack.s.restart();
+	both(&mut john, &mut jack, 2.0, NO, NO);
+	assert_eq!(jack.notes, ["John", "ancora", "John"]);
+	assert_eq!(john.notes, ["Jack", "ancora", "Jack"]);
+	assert!(!john.w.ended && !jack.w.ended && john.w.gui.text.is_empty() && john.w.gui.points == 0 && jack.w.gui.points == 0);
+	assert!(john.w.o[d].alive && jack.w.o[d].alive, "il diamante preso è tornato");
+	assert_eq!(ids(&john.w), ids(&jack.w));
+	assert_eq!(cubes(&john.w), cubes(&jack.w));
+	assert!(john.w.players[1].shown == 1.0 && (john.w.o[o2].pos - jack.w.o[o2].pos).len() < 0.1 && jack.w.o[o2].pos.y < 0.0);
+	// ricomincia John
+	john.w.ended = true;
+	john.restart();
+	both(&mut john, &mut jack, 2.0, NO, RIGHT);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	assert_eq!(jack.notes[3..], ["ancora", "John"]);
+	assert!(john.w.o[o2].pos.x > -5.0 && (john.w.o[o2].pos - jack.w.o[o2].pos).len() < 0.1, "si muove anche nella partita nuova");
 
 	// Jack se ne va e poi torna
 	drop(jack);

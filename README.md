@@ -49,6 +49,7 @@ Il livello è pieno di omaggi ai classici da sala giochi. Alcune armi, invece, r
 | Saltare | Spazio | A | OK o Play/Pausa |
 | Usare l'arma | Invio | X o grilletto destro | Avanti veloce |
 | Cambiare arma | Tab | Y o grilletto sinistro | Indietro veloce o Menu |
+| Ricominciare, a livello finito | R o clic | Start (A sul Fire TV) | OK |
 | Tornare al menu (solo Fire TV) | | Indietro, due volte | Indietro, due volte |
 
 Sul telefono compaiono i pulsanti sullo schermo. Sul Fire TV il controller Bluetooth si abbina dalle impostazioni del

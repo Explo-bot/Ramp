@@ -5,7 +5,7 @@ use crate::render::Renderer;
 use crate::web::TV;
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum Act { Single, Host, Search, Back, Alone, Join(String), Connect, Again }
+pub enum Act { Single, Host, Search, Back, Alone, Join(String), Connect, Again, Restart }
 enum What { Button(String, Act), Input, Picture(String) }
 struct Control { rect: [f32; 4], centered: bool, what: What }
 
