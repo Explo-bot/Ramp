@@ -17,7 +17,7 @@ Nel 2014, preso da un colpo di testa, ho deciso di frequentare il corso di **[On
 fatto con Unity, allora alla versione 4.x. Lo studio di produzione si chiamava *One-Man Games*, e il nome dice già tutto sull'organico.
 
 Finito il corso, il gioco è rimasto dimenticato sul mio hard disk per una dozzina d'anni, con molte idee ancora non implementate e un solo livello. Poi l'ho ritrovato e mi sono chiesto se si potesse ancora far partire. La risposta è in questo repository, che contiene **lo stesso gioco in tre versioni**: prima portato all'Unity di oggi, aggiunta la possibilità di giocare con lo smartphone tramite il QR-Code, poi ridisegnato in 3D, infine riscritto da capo in Rust, senza Unity.
-Il lavoro di recupero è stato fatto con l'aiuto di Claude Code.
+Il lavoro di recupero è stato realizzato con il **fondamentale supporto di Claude Code**, che ha gestito integralmente gli aspetti tecnici legati alle conversioni e alle successive evolutive.
 
 | 2014, Unity 4 | Unity 6, 2D |
 |:---:|:---:|

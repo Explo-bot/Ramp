@@ -16,7 +16,7 @@ Both are the Rust version, and both include the one that runs in your phone's br
 In 2014, on a sudden whim, I decided to attend the **[Online Game Design](https://www.unimi.it/it/corsi/insegnamenti-dei-corsi-di-laurea/2026/online-game-design-0)** course at Unimi, the University of Milan. The course led me to make a simple 2D platformer (looking at it years later, I can also say a rather ugly one), built with Unity, which was at version 4.x back then. The production studio was called *One-Man Games*, and the name already says everything about the headcount.
 
 Once the course was over, the game lay forgotten on my hard disk for a dozen years, with many ideas still not implemented and a single level. Then I found it again and wondered whether it could still be made to run. The answer is in this repository, which contains **the same game in three versions**: first ported to today's Unity, with the added option of playing from a smartphone through a QR code, then redrawn in 3D, and finally rewritten from scratch in Rust, without Unity.
-The recovery work was done with the help of Claude Code.
+The recovery work was carried out with the **essential support of Claude Code**, which handled all the technical aspects of the conversions and of the later developments.
 
 | 2014, Unity 4 | Unity 6, 2D |
 |:---:|:---:|
