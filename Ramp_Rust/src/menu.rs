@@ -5,7 +5,7 @@ use crate::render::Renderer;
 use crate::web::TV;
 
 #[derive(Clone, PartialEq, Debug)]
-pub enum Act { Single, Host, Search, Back, Alone, Join(String), Connect, Again, Restart }
+pub enum Act { Single, Host, Search, Back, Alone, Join(String), Connect, Again, Restart, Here, Stay, Home, Quit }
 enum What { Button(String, Act), Input, Picture(String) }
 struct Control { rect: [f32; 4], centered: bool, what: What }
 
@@ -13,6 +13,8 @@ struct Control { rect: [f32; 4], centered: bool, what: What }
 pub struct Menu { list: Vec<Control>, pub address: String, focus: bool, chosen: Option<usize>, pub pointer: Option<V2> }
 impl Menu {
 	pub fn clear(&mut self) { self.list.clear(); self.chosen = None; self.focus = false; }
+	/// Sceglie già il primo pulsante: poi si cambia con le frecce.
+	pub fn choose_first(&mut self) { self.chosen = self.list.iter().position(|c| matches!(c.what, What::Button(..))); }
 	pub fn empty(&self) -> bool { self.list.is_empty() }
 	/// La prima pagina, con il ritratto di John e Jack.
 	pub fn first_page(&self) -> bool { self.list.iter().any(|c| matches!(c.what, What::Button(_, Act::Single))) }
@@ -49,6 +51,18 @@ impl Menu {
 		if !self.focus { return None; }
 		if back { self.address.pop(); return None; }
 		(!self.address.is_empty()).then_some(Act::Connect)
+	}
+	/// Cartello con i pulsanti sopra a tutto il resto, che intanto si scurisce.
+	pub fn draw_over(&self, h: &mut Hud, r: &mut Renderer, title: &str, note: &str, t: f64) {
+		if self.empty() { return; }
+		let white = r.white();
+		h.image(white, [0.0, 0.0, h.w, h.h], rgba(0.03, 0.05, 0.15, 0.6));
+		for (e, c) in [(4.0, 0x202830), (0.0, 0xEFFFFF)] { let q = h.place(CENTER, [-200.0 - e, -150.0 - e, 400.0 + 2.0 * e, 300.0 + 2.0 * e]); h.image(white, q, hex(c)); }
+		for (s, size, y, c) in [(title, 44.0, -104.0, 0xFF423F), (note, 19.0, -62.0, 0x202830)] {
+			let q = h.place(CENTER, [0.0, y, 0.0, 0.0]);
+			h.text(r, s, size, [q[0], q[1]], Align::Center, 0.5, hex(c));
+		}
+		self.draw(h, r, t);
 	}
 	pub fn draw(&self, h: &mut Hud, r: &mut Renderer, t: f64) {
 		let white = r.white();

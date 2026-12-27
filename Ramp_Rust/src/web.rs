@@ -53,5 +53,5 @@ pub static PAGES: &[crate::net::Page] = {
 		Page { path: "/icon.png", kind: "image/png", gzip: false, data: include_bytes!("../assets/tex/Icon.png") },
 		$(Page { path: concat!("/snd/", $n, ".mp3"), kind: "audio/mpeg", gzip: false, data: include_bytes!(concat!("../web/snd/", $n, ".mp3")) }),+
 	] } }
-	snd!("click", "drinkingbeer", "pissipissi", "roar", "drinkboom", "explosion", "iceclick", "endlevel", "step", "ping", "sottofondo", "sistep", "sunnyday")
+	snd!("click", "drinkingbeer", "pissipissi", "roar", "drinkboom", "explosion", "iceclick", "endlevel", "step", "ping", "sottofondo", "sistep", "sunnyday", "quadro1", "quadro2", "quadro3", "quadro4", "quadro5", "quadro6", "quadro7", "quadro8", "quadro9", "quadro10")
 };

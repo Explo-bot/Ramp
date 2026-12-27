@@ -2,7 +2,7 @@
 //! alta 576 e vengono scalate con quella vera, come nel gioco originale.
 use crate::gui::{Gui, Look};
 use crate::math::*;
-use crate::player::CHEATS;
+use crate::world::World;
 use crate::render::{Flat, Renderer};
 use miniquad::TextureId;
 
@@ -65,9 +65,9 @@ impl Hud {
 	/// Sul televisore, al posto del disegno della tastiera: tasti del telecomando e del controller.
 	fn remote(&mut self, r: &mut Renderer) {
 		let white = r.white();
-		let q = self.place(TOP_LEFT, [14.0, 206.0, 256.0, 122.0]);
+		let q = self.place(TOP_LEFT, [14.0, 206.0, 256.0, 168.0]);
 		self.image(white, q, hex(0xEFFFFF));
-		let rows = [["", "Remote", "Controller"], ["Move", "Ring", "Stick"], ["Jump", "OK", "A"], ["Fire", "Forward", "X"], ["Switch", "Rewind", "Y"]];
+		let rows = [["", "Remote", "Controller"], ["Move", "Ring", "Stick"], ["Jump", "OK", "A"], ["Fire", "Forward", "X"], ["Switch", "Rewind", "Y"], ["Map", "Menu", "Start"], ["Exit", "Back", "Select"]];
 		for (i, row) in rows.iter().enumerate() {
 			for (s, x) in row.iter().zip([24.0, 98.0, 188.0]) {
 				let q = self.place(TOP_LEFT, [x, 208.0 + 23.0 * i as f32, 0.0, 0.0]);
@@ -76,9 +76,10 @@ impl Hud {
 		}
 	}
 	/// Elenco dei tasti della modalità debug, sotto i punti.
-	pub fn cheats(&mut self, r: &mut Renderer, me: usize) {
+	pub fn cheats(&mut self, r: &mut Renderer, w: &World) {
+		let (me, list) = (w.me, w.cheats());
 		let white = r.white();
-		let q = self.place(TOP_LEFT, [14.0, 84.0, 222.0, 40.0 + 28.0 * CHEATS.len() as f32]);
+		let q = self.place(TOP_LEFT, [14.0, 84.0, 232.0, 40.0 + 28.0 * list.len() as f32]);
 		self.image(white, q, rgba(1.0, 1.0, 1.0, 0.93));
 		let mut line = |y: f32, key: &str, s: &str, icon: Option<i32>| {
 			for (s, x, c) in [(key, 26.0, 0xFF423F), (s, 50.0, 0x202830)] {
@@ -86,18 +87,60 @@ impl Hud {
 				self.text(r, s, 21.0, [q[0], q[1]], Align::Left, 0.5, hex(c));
 			}
 			if let Some(w) = icon {
-				let q = self.place(TOP_LEFT, [200.0, y - 13.0, 26.0, 26.0]);
+				let q = self.place(TOP_LEFT, [212.0, y - 13.0, 26.0, 26.0]);
 				let t = weapon(r, w, me);
 				self.image(t, q, WHITE);
 			}
 		};
 		line(104.0, "0", "Hide this list", None);
-		for (i, (s, w)) in CHEATS.iter().enumerate() { line(132.0 + 28.0 * i as f32, &(i + 1).to_string(), s, *w); }
+		for (i, (s, w)) in list.iter().enumerate() { line(132.0 + 28.0 * i as f32, &(i + 1).to_string(), s, *w); }
+	}
+	/// Quello che dice chi è vicino (o il cartello), in un fumetto in basso; e il tempo che resta a polvere di fata e ombrello.
+	pub fn dream(&mut self, r: &mut Renderer, w: &World) {
+		let white = r.white();
+		if let Some((what, until)) = w.players[w.me.max(1) - 1].power {
+			let all = if what == crate::stage::DUST { crate::stage::FLIGHT } else { crate::stage::GLIDE };
+			let k = ((until - w.fixed) / all).clamp(0.0, 1.0) as f32;
+			for (x, l, c) in [(-102.0, 204.0, 0x202830), (-100.0, 200.0 * k, if k < 0.25 { 0xFF423F } else { 0xFFC93A })] {
+				let (h, y) = if l == 204.0 { (14.0, 60.0) } else { (10.0, 62.0) };
+				let q = self.place(TOP, [x, y, l, h]);
+				self.image(white, q, hex(c));
+			}
+		}
+		if w.map {
+			// una freccia sopra il personaggio, che da lontano è piccolo
+			let p = w.draw_pos(w.players[w.me.max(1) - 1].obj);
+			let (x, y) = (0.5 + (p.x - w.cam.x) / (w.ortho * w.aspect) * 0.5, 0.5 - (p.y + 5.0 - w.cam.y) / w.ortho * 0.5);
+			let t = r.texture("freccia");
+			let y = self.h * y - 30.0 * self.k - 6.0 * self.k * (w.now * 5.0).sin().abs() as f32;
+			for (s, c) in [(44.0, 0x202830), (32.0, 0xFF423F)] { let s = s * self.k; self.turned(t, [self.w * x - s / 2.0, y - s / 2.0, s, s], -90.0, hex(c)); }
+		}
+		let Some((_, s)) = &w.d.hint else { return };
+		if !w.gui.text.is_empty() || w.map { return; }
+		// a capo ogni tante lettere
+		let mut lines = vec![String::new()];
+		for word in s.split_whitespace() {
+			let l = lines.last_mut().unwrap();
+			if l.len() + word.len() > 44 { lines.push(word.into()); } else { if !l.is_empty() { l.push(' '); } l.push_str(word); }
+		}
+		let h = 22.0 + 25.0 * lines.len() as f32;
+		let longest = lines.iter().map(|l| l.chars().map(|c| r.glyph(c, 24).advance).sum::<f32>()).fold(0.0, f32::max) + 34.0;
+		for (e, c) in [(3.0, 0x202830), (0.0, 0xFFFFFF)] {
+			let q = self.place(TOP, [-longest / 2.0 - e, 88.0 - e, longest + 2.0 * e, h + 2.0 * e]);
+			self.image(white, q, hex(c).alpha(0.94));
+		}
+		let q = self.place(TOP, [0.0, 88.0 + h / 2.0, 0.0, 0.0]);
+		self.text(r, &lines.join("\n"), 24.0, [q[0], q[1]], Align::Center, 0.5, hex(0x202830));
 	}
 	/// Punti, messaggi e armi raccolte.
 	pub fn game(&mut self, r: &mut Renderer, g: &Gui, me: usize, menu: bool) {
 		let white = r.white();
-		if menu { let q = self.place(TOP_LEFT, [10.0, 12.0, 264.0, 320.0]); let t = r.texture("hud:J&J"); self.image(t, q, WHITE); if crate::web::TV { self.remote(r); } }
+		if menu { let q = self.place(TOP_LEFT, [10.0, 12.0, 264.0, 320.0]); let t = r.texture("hud:J&J"); self.image(t, q, WHITE); if crate::web::TV { self.remote(r); } else if !crate::web::touch_device() {
+			// il tasto che nel disegno del 2014 non c'era
+			let q = self.place(TOP_LEFT, [14.0, 334.0, 256.0, 30.0]);
+			self.image(white, q, hex(0xEFFFFF));
+			for (s, x, c) in [("M", 24.0, 0xFF423F), ("See the whole level", 48.0, 0x202830)] { let q = self.place(TOP_LEFT, [x, 349.0, 0.0, 0.0]); self.text(r, s, 19.0, [q[0], q[1]], Align::Left, 0.5, hex(c)); }
+		} }
 		else {
 			let s = g.points.to_string();
 			for (dx, dy, c) in [(13.5, -2.5, 0xBDA000), (12.0, -4.0, 0xFFAA3F)] { let at = [self.w * 0.03 + dx * self.k, dy * self.k]; self.text(r, &s, 64.0, at, Align::Left, 0.0, hex(c)); }
@@ -132,5 +175,6 @@ impl Hud {
 /// Immagine di un oggetto raccolto; quella dell'invulnerabilità è diversa per John e per Jack.
 fn weapon(r: &mut Renderer, kind: i32, me: usize) -> TextureId {
 	let icons = ["Starship", "Rock", "Doblon", "Grog Can", "Umbrella", if me == 2 { "InvJack" } else { "InvJohn" }, "Barrel", "bOMB"];
-	r.texture(&format!("foto:{}", icons[kind.clamp(0, 7) as usize]))
+	if kind > 7 { return r.texture(&format!("foto:item{kind}")); }
+	r.texture(&format!("foto:{}", icons[kind.max(0) as usize]))
 }

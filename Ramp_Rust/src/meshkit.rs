@@ -34,11 +34,15 @@ pub fn vary(r: &mut Seeded, c: i32, amount: f32) -> Col4 {
 	rgba((c.r * f).clamp(0., 1.), (c.g * f).clamp(0., 1.), (c.b * f).clamp(0., 1.), c.a)
 }
 
+/// Lo stesso colore più scuro (f < 1) o più chiaro.
+pub fn tone(c: i32, f: f32) -> i32 { let q = |s: i32| (((c >> s & 255) as f32 * f) as i32).min(255) << s; q(16) | q(8) | q(0) }
+
 type Shade<'a> = Option<&'a dyn Fn(f32) -> Col4>;
 
-pub struct MeshKit { m: Mesh, at: M4, color: Col4, pub flat_uv: bool }
+/// `marks`: dove sono gli occhi, quanto sono grandi e il colore della pelle attorno, per farci le palpebre. `iris`: il colore degli occhi. `mean`: sopracciglia da cattivo.
+pub struct MeshKit { m: Mesh, at: M4, color: Col4, pub flat_uv: bool, pub marks: Vec<(V3, f32, Col4)>, pub iris: i32, pub mean: bool }
 impl MeshKit {
-	pub fn new() -> MeshKit { MeshKit { m: Mesh::default(), at: M4::ID, color: WHITE, flat_uv: false } }
+	pub fn new() -> MeshKit { MeshKit { m: Mesh::default(), at: M4::ID, color: WHITE, flat_uv: false, marks: vec![], iris: 0x7A5230, mean: false } }
 	pub fn build(f: impl FnOnce(&mut MeshKit)) -> Mesh {
 		let mut k = MeshKit::new();
 		f(&mut k);
@@ -53,6 +57,9 @@ impl MeshKit {
 		m.radius = m.verts.iter().map(|v| (v.pos - m.center).len()).fold(0.0, f32::max);
 		m
 	}
+	pub fn mark(&mut self, p: V3, r: f32) { self.marks.push((p, r, self.color)); }
+	/// Mette il pezzo che segue sulla pancia di un corpo tondo: fuori è +x. Angolo in gradi, 0 = davanti.
+	pub fn on(&mut self, r: f32, y: f32, a: f32) -> &mut Self { let (s, c) = (a * DEG).sin_cos(); self.att(v3(r * c, y, r * s), Q::rot_y(-a)) }
 	pub fn paint(&mut self, c: impl Ink) -> &mut Self { self.color = c.ink(); self }
 	pub fn shiny(&mut self, c: i32, g: f32) -> &mut Self { self.color = ink(c, g); self }
 	pub fn at(&mut self, x: f32, y: f32, z: f32, rx: f32, ry: f32, rz: f32) -> &mut Self { self.att(v3(x, y, z), Q::euler(rx, ry, rz)) }
@@ -190,8 +197,35 @@ impl MeshKit {
 		self.along(a, b - a, |k| { k.lathe(&[v2(0., 0.), v2(ra, 0.), v2(rb, h), v2(0., h)], sides); })
 	}
 	pub fn tube(&mut self, path: &[V3], r0: f32, r1: f32, sides: f32) -> &mut Self {
-		let n = path.len() - 1;
-		for i in 0..n { self.limb(path[i], path[i + 1], lerp(r0, r1, i as f32 / n as f32), lerp(r0, r1, (i + 1) as f32 / n as f32), sides); }
+		// una curva sola che passa per tutti i punti, con le estremità tonde
+		let last = path.len() - 1;
+		let cut = if last < 2 { 1 } else if r0.max(r1) > 0.12 { 5 } else { 3 };
+		let q = |i: i32| path[i.clamp(0, last as i32) as usize];
+		let mut line: Vec<(V3, f32)> = vec![];
+		for i in 0..last { for j in 0..cut {
+			let (i, s) = (i as i32, j as f32 / cut as f32);
+			let (a, b, c, d) = (q(i - 1), q(i), q(i + 1), q(i + 2));
+			let at = (b * 2.0 + (c - a) * s + (a * 2.0 - b * 5.0 + c * 4.0 - d) * (s * s) + (b * 3.0 - a - c * 3.0 + d) * (s * s * s)) * 0.5;
+			line.push((at, lerp(r0, r1, (i as f32 + s) / last as f32)));
+		} }
+		line.push((path[last], r1));
+		let m = line.len();
+		let along = |i: usize| (line[(i + 1).min(m - 1)].0 - line[i.saturating_sub(1)].0).norm();
+		// anelli: centro, raggio, direzione, quanto la normale guarda in avanti
+		let mut rings: Vec<(V3, f32, V3, f32)> = vec![];
+		let (d0, d1) = (along(0), along(m - 1));
+		for s in [1.0f32, 0.7, 0.35] { rings.push((line[0].0 - d0 * (r0 * s), r0 * (1.0 - s * s).max(0.0).sqrt(), d0, -s)); }
+		for i in 0..m { rings.push((line[i].0, line[i].1, along(i), 0.0)); }
+		for s in [0.35f32, 0.7, 1.0] { rings.push((line[m - 1].0 + d1 * (r1 * s), r1 * (1.0 - s * s).max(0.0).sqrt(), d1, s)); }
+		let sides = sides as u32;
+		let mut u = if d0.y.abs() < 0.9 { V3::UP.cross(d0).norm() } else { V3::RIGHT.cross(d0).norm() };
+		let start = self.m.verts.len() as u32;
+		for &(c, r, d, f) in &rings {
+			u = u - d * u.dot(d); u = if u.dot(u) < 1e-6 { V3::RIGHT.cross(d + V3::UP * 0.01).norm() } else { u.norm() };
+			let w = d.cross(u);
+			for j in 0..sides { let (s, k) = (PI * 2.0 * j as f32 / sides as f32).sin_cos(); let out = u * k + w * s; self.vert(c + out * r, (out * (1.0 - f * f).max(0.0).sqrt() + d * f).norm(), V2::default()); }
+		}
+		for i in 0..rings.len() as u32 - 1 { for j in 0..sides { let (a, b) = (start + i * sides + j, start + i * sides + (j + 1) % sides); self.face(a, b, a + sides); self.face(b, b + sides, a + sides); } }
 		self
 	}
 	fn flat4(&mut self, x: [f32; 2], y: [f32; 2], z: f32, uv: [[f32; 2]; 2], low: Col4, high: Col4) -> &mut Self {

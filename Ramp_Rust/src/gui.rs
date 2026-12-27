@@ -4,10 +4,11 @@ pub enum Look { Normal, Set, Active }
 #[derive(Clone, Copy, Debug)]
 pub struct Weapon { pub kind: i32, pub look: Look }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Gui {
 	pub points: i32,
-	pub points_jack: i32,
+	/// i punti dell'altro giocatore
+	pub points_other: i32,
 	pub text: String,
 	pub text_alpha: f32,
 	fade: Option<(f64, f64)>,

@@ -92,7 +92,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback, Vi
 			case KeyEvent.KEYCODE_DPAD_CENTER: return OK;
 			case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE: return JUMP;
 			case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD: return FIRE;
-			case KeyEvent.KEYCODE_MEDIA_REWIND: case KeyEvent.KEYCODE_MENU: return SWITCH;
+			case KeyEvent.KEYCODE_MEDIA_REWIND: return SWITCH;
+			case KeyEvent.KEYCODE_MENU: return START;
 			case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE: case KeyEvent.KEYCODE_BUTTON_SELECT: return BACK;
 			// controller
 			case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_BUTTON_1: return JUMP;

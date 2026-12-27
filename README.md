@@ -1,149 +1,285 @@
 # Ramp!
 
-*Un platform 2D del 2014, bruttino ma sincero, tornato in vita tre volte.*
+**English** | [Italiano](README.it.md)
 
-![Ramp! nella versione in Rust](docs/rust-birra.jpg)
+*A 2D platformer from 2014, not much to look at but honest, brought back to life three times.*
 
-**[⬇ Scarica Ramp! per Windows](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp!%20Rust.exe)** (9 MB): è un file solo e non si installa.<br>
-**[⬇ Scarica Ramp! per Amazon Fire TV](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk)** (APK, 15 MB): [come si installa](#installare-lapk-su-fire-tv).
+![Ramp! in its Rust version](docs/rust-birra.jpg)
 
-Sono entrambi la versione in Rust, e contengono anche quella per il browser del telefono.
+**[⬇ Download Ramp! for Windows](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp!%20Rust.exe)** (21 MB): a single file, nothing to install.<br>
+**[⬇ Download Ramp! for Amazon Fire TV](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk)** (APK, 37 MB): [how to install it](#installing-the-apk-on-fire-tv).
 
-## La storia
+Both are the Rust version, and both include the one that runs in your phone's browser.
 
-Nel 2014, preso da un colpo di testa, ho deciso di frequentare il corso di **Online Game Design** in Unimi. Il corso mi
-ha portato alla realizzazione di un semplice platform 2D (visto a distanza di anni posso dire anche piuttosto bruttino),
-fatto con Unity, allora alla versione 4.x. Lo studio di produzione si chiamava *One-Man Games*, e il nome dice già tutto
-sull'organico.
+## The story
 
-Finito il corso, il gioco è rimasto dimenticato sul mio hard disk per una dozzina d'anni. Poi l'ho ritrovato e mi sono
-chiesto se si potesse ancora far partire. La risposta è in questo repository, che contiene **lo stesso gioco in tre
-versioni**: prima portato all'Unity di oggi, poi ridisegnato in 3D, infine riscritto da capo in Rust, senza Unity.
-Il lavoro di recupero è stato fatto con l'aiuto di Claude Code.
+In 2014, on a sudden whim, I decided to attend the **[Online Game Design](https://www.unimi.it/it/corsi/insegnamenti-dei-corsi-di-laurea/2026/online-game-design-0)** course at Unimi, the University of Milan. The course led me to make a simple 2D platformer (looking at it years later, I can also say a rather ugly one), built with Unity, which was at version 4.x back then. The production studio was called *One-Man Games*, and the name already says everything about the headcount.
+
+Once the course was over, the game lay forgotten on my hard disk for a dozen years, with many ideas still not implemented and a single level. Then I found it again and wondered whether it could still be made to run. The answer is in this repository, which contains **the same game in three versions**: first ported to today's Unity, with the added option of playing from a smartphone through a QR code, then redrawn in 3D, and finally rewritten from scratch in Rust, without Unity.
+The recovery work was done with the help of Claude Code.
 
 | 2014, Unity 4 | Unity 6, 2D |
 |:---:|:---:|
-| ![La versione originale](docs/originale-2014.jpg) | ![La versione migrata](docs/unity6-2d.jpg) |
-| **Unity 6, grafica 3D** | **Rust, senza Unity** |
-| ![La versione con grafica 3D](docs/unity6-3d.jpg) | ![La versione in Rust](docs/rust-robot.jpg) |
+| ![The original version](docs/originale-2014.jpg) | ![The ported version](docs/unity6-2d.jpg) |
+| **Unity 6, 3D graphics** | **Rust, no Unity** |
+| ![The version with 3D graphics](docs/unity6-3d.jpg) | ![The Rust version](docs/rust-robot.jpg) |
 
-## Il gioco
+## The game
 
-John, da solo o con Jack, deve attraversare uno strano sogno e raggiungere il portone **OMG** in cima al livello.
-Lungo la strada si raccolgono diamanti e casse ACME piovute dal cielo col paracadute, e si incontrano:
+John, alone or with Jack, has to cross a weird dream and reach the **OMG** door at the top of the level.
+In the Rust version that door is no longer the end: behind it there are [ten more levels](#the-levels).
+Along the way you collect diamonds and ACME crates that parachute down from the sky, and you meet:
 
-- **Mr ROB**, un robot da evitare, con una debolezza per le lattine di Grog;
-- **un maiale** che tira frecce appeso a una corda;
-- **un cabinato**, un telecomando e un'astronave con cui affrontare una vecchia conoscenza dei videogiochi;
-- **i cubi colorati**, un piccolo rompicapo da risolvere spingendo righe e colonne;
-- **un boccale di birra** con la scritta *Drink me*, che costa punti e ha le sue conseguenze.
+- **Mr ROB**, a robot to steer clear of, with a weakness for cans of Grog;
+- **a pig** shooting arrows while hanging from a rope;
+- **an arcade cabinet**, a remote control and a starship to face an old acquaintance from the world of video games;
+- **the coloured cubes**, a small puzzle solved by pushing rows and columns;
+- **a mug of beer** with a *Drink me* sign, which costs points and has its consequences.
 
-Il livello è pieno di omaggi ai classici da sala giochi. Alcune armi, invece, rispondono ancora *N Y I*
-(*not yet implemented*): nel 2014 il tempo era finito, e mi è sembrato giusto lasciarle così.
+The level is full of tributes to the arcade classics. Some weapons, on the other hand, still answer *N Y I*
+(*not yet implemented*): in 2014 time had run out, and it felt right to leave them that way.
 
-### Comandi
+### Controls
 
-| | Tastiera | Gamepad | Telecomando Fire TV |
+| | Keyboard | Gamepad | Fire TV remote |
 |---|---|---|---|
-| Muoversi, salire e scendere | Frecce | Levetta o croce | Anello |
-| Saltare | Spazio | A | OK o Play/Pausa |
-| Usare l'arma | Invio | X o grilletto destro | Avanti veloce |
-| Cambiare arma | Tab | Y o grilletto sinistro | Indietro veloce o Menu |
-| Ricominciare, a livello finito | R o clic | Start (A sul Fire TV) | OK |
-| Tornare al menu (solo Fire TV) | | Indietro, due volte | Indietro, due volte |
+| Move, climb up and down | Arrow keys | Stick or D-pad | Ring |
+| Jump | Space | A | OK or Play/Pause |
+| Use the weapon | Enter | X or right trigger | Fast forward |
+| Switch weapon | Tab | Y or left trigger | Rewind |
+| See the whole level, and go back to the character | M | Start | Menu |
+| Restart from the level, after dying | R or click | A | OK |
+| Restart from the beginning, after dying | N or click | A, after selecting it | OK, after selecting it |
+| Play again, once the game is over | R or click | Start (A on Fire TV) | OK |
+| Exit | Esc | Select (Back) | Back |
 
-Sul telefono compaiono i pulsanti sullo schermo. Sul Fire TV il controller Bluetooth si abbina dalle impostazioni del
-televisore: non serve configurare nulla nel gioco.
+During a game **Esc** opens the *Wake up?* panel, and meanwhile the dream stops: you can keep dreaming, go back to the menu or close
+the game. Press it again and you pick up where you left off. In the main menu it closes the game. On Fire TV the Back button on the
+remote does the same, and the menu also has an *Exit the game* button. With Jack in the same level nothing stops while you decide, and
+if John is the one who leaves, Jack's game ends too.
 
-Per provare il livello su PC c'è l'opzione `debug` (la usa [`Ramp! Rust debug.bat`](Ramp_Rust/Build/Ramp!%20Rust%20debug.bat), da tenere accanto all'exe): il tasto `0` mostra e
-toglie l'elenco dei tasti; da `1` a `4` si va al cubo, alla piattaforma prima del maiale, a quella degli invasori spaziali
-e alla porta finale; da `5` a `8` si aggiungono una moneta, un'astronave, un sasso e l'invulnerabilità.
+On the phone the buttons appear on the screen. On Fire TV the Bluetooth controller is paired from the TV settings: there is nothing
+to configure in the game.
 
-### In due
+The M key, leaving with Esc, the choice after dying and the levels from the second one onwards exist only in the Rust version.
 
-- **Due PC** sulla stessa rete: uno sceglie *John waits for Jack*, l'altro *Join a game with Jack*.
-- **PC o Fire TV e telefono**: si inquadra il codice QR del menu e Jack si gioca nel browser, senza installare nulla. La pagina la
-  consegna il gioco stesso, quindi il telefono deve stare sulla **stessa Wi-Fi**.
-- **PC e Fire TV**, con la versione in Rust, si trovano fra loro come due PC.
+To try out the first level on a PC there is the `debug` option (used by [`Ramp! Rust debug.bat`](Ramp_Rust/Build/Ramp!%20Rust%20debug.bat), to be kept next to the exe): the `0` key shows
+and hides the list of keys; `1` to `4` take you to the cubes, the platform before the pig, the one with the space invaders
+and the final door; `5` to `8` add a coin, a starship, a rock and invulnerability. In the other levels
+the list changes, and a number after `debug` starts the game right there: `"Ramp! Rust.exe" debug 4` opens level 4, the Oz one.
 
-I due giocatori devono usare la stessa versione del gioco: le versioni Unity e quella in Rust non si parlano fra loro.
-Al primo avvio Windows chiede il permesso di usare la rete.
+### Two players
 
-## Le tre versioni
+- **Two PCs** on the same network: one chooses *John waits for Jack*, the other *Join a game with Jack*.
+- **PC or Fire TV and phone**: scan the QR code in the menu and play as Jack in the browser, with nothing to install. The page is
+  served by the game itself, so the phone must be on the **same Wi-Fi**.
+- **PC and Fire TV**, with the Rust version, find each other just like two PCs.
 
-| Cartella | In breve | Tecnologia |
+In the Rust version Jack joins the level John is in, but from then on each goes their own way: whoever dies and restarts from the
+beginning does not drag the other along, who carries on from the level they had reached. Whoever falls behind can catch up.
+
+Both players must use the same version of the game: the Unity versions and the Rust one do not talk to each other.
+On the first run Windows asks for permission to use the network.
+
+## The levels
+
+There are eleven levels: the first is the one from 2014, the other ten are new, exist only in the Rust version and are inspired by classics of children's literature and comics.
+
+- The ACME crates bring the **items you need** to move on, along with others that are completely useless.
+- You move to the next level through a themed door, and **you lose all your items**. The door you came in from is barred:
+  there is no going back.
+- Whoever dies chooses whether to restart **from that level** or **from the beginning**.
+- The **M** key shows the whole level, as in the pictures below; press it again to go back to the character.
+- Every level has its own music, written for it.
+
+### 1. Insert Coin: a night at the arcade, 1984
+
+![Level 1 in full](docs/quadro-1.jpg)
+
+The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crates and daisies there are a robot that drinks Grog, a pig that shoots arrows, an arcade cabinet switched on and an old acquaintance coming down from the sky in formation. You reach the top and leave through the **OMG** door.
+
+- **Minigame**: the coloured cubes and the space invaders.
+- **Items you need**: none is mandatory, but a starship helps.
+- **Music**: "La banda storta" (The Crooked Band), from the arcade cabinet.
+
+### 2. Alice's Adventures in Wonderland
+
+![Level 2 in full](docs/quadro-2.jpg)
+
+*after Lewis Carroll.* You jump from book to book among mushrooms, giant cups, playing cards on guard and flying teapots, with the Cheshire Cat as your guide. The Queen of Hearts is waiting at the end.
+
+- **Minigame**: paint all the roses red: each one also changes its neighbours.
+- **Items you need**: golden key, flamingo croquet mallet.
+- **Music**: a slightly crooked music-box waltz.
+
+### 3. Peter and Wendy
+
+![Level 3 in full](docs/quadro-3.jpg)
+
+*after J. M. Barrie.* From the beach of Neverland to the pirate ship, passing over the lagoon, the crocodile and the mermaid. Fairy dust lets you fly, but only for twelve seconds.
+
+- **Minigame**: none, here you fly.
+- **Items you need**: fairy dust, alarm clock (Captain Hook can't stand it).
+- **Music**: a pirate jig.
+
+### 4. The Wonderful Wizard of Oz
+
+![Level 4 in full](docs/quadro-4.jpg)
+
+*after L. Frank Baum.* The yellow brick road runs through poppy fields, apple-throwing trees and flying monkeys. The cyclone lifts whoever steps into it, and the balloon heads for the Emerald City.
+
+- **Minigame**: none, but there is a cyclone to ride.
+- **Items you need**: oil can for the Tin Woodman, bucket of water for the Witch.
+- **Music**: a whistled stroll.
+
+### 5. The Adventures of Pinocchio
+
+![Level 5 in full](docs/quadro-5.jpg)
+
+*after Carlo Collodi.* Mangiafuoco's puppet theatre, the Land of Toys, the little donkeys and finally the sea with its rafts. The way out is guarded by the Terrible Dogfish, here in whale form.
+
+- **Minigame**: the Fox and the Cat's shell game.
+- **Items you need**: gold coin, pepper to make the whale sneeze.
+- **Music**: a tarantella with a mandolin.
+
+### 6. The Jungle Book
+
+![Level 6 in full](docs/quadro-6.jpg)
+
+*after Rudyard Kipling.* Vines, logs drifting down the river, snakes, bats and an old temple overrun by greenery. Baloo gives advice, Shere Khan blocks the way.
+
+- **Minigame**: repeat the rhythm of the drums without a mistake.
+- **Items you need**: bananas for the Monkey-People, torch.
+- **Music**: marimba and drums, at a swaying pace.
+
+### 7. The Wind in the Willows
+
+![Level 7 in full](docs/quadro-7.jpg)
+
+*after Kenneth Grahame.* You set off by boat with Rat and end up in trouble with Toad: first the prison, then his red motor car. The weasels have taken over Toad Hall and must be thrown out.
+
+- **Minigame**: the motor car ride, jumping over wheelbarrows and sheep.
+- **Items you need**: washerwoman's bonnet, cudgel.
+- **Music**: a ragtime with a little trumpet.
+
+### 8. The Tale of Peter Rabbit
+
+![Level 8 in full](docs/quadro-8.jpg)
+
+*after Beatrix Potter.* A vegetable garden full of carrots, cabbages and falling pots. The white cat guards the pond and the scarecrow is wearing Peter's clothes.
+
+- **Minigame**: red light, green light with Mr. McGregor: freeze when he turns around.
+- **Items you need**: goldfish, blue jacket.
+- **Music**: a plucked melody, on tiptoe.
+
+### 9. Jules Verne Adventures
+
+![Level 9 in full](docs/quadro-9.jpg)
+
+*after "Twenty Thousand Leagues Under the Seas" and "From the Earth to the Moon" by Jules Verne.* Two novels in a single level. First the bottom of the sea, with the Nautilus in the grip of a giant squid; then the great cannon; finally the Moon, where you jump much higher and meteors fall.
+
+- **Minigame**: aim the cannon and hit the Moon.
+- **Items you need**: harpoon, gunpowder.
+- **Music**: organ and bubbles, a little march, then outer space.
+
+### 10. The Wonderful Adventures of Nils
+
+![Level 10 in full](docs/quadro-10.jpg)
+
+*after Selma Lagerlöf.* Sweden under the snow, among foxes, crows and icicles. The white goose flies you across the lake, and at Glimminge castle there are the black rats to lead away.
+
+- **Minigame**: the flight on the goose's back, among bell towers, eagles and storms.
+- **Items you need**: corn for the goose, magic flute.
+- **Music**: a Swedish polska on the fiddle.
+
+### 11. Little Nemo in Slumberland
+
+![Level 11 in full](docs/quadro-11.jpg)
+
+*after Winsor McCay.* The last level: springy mushrooms, walking beds, giant raspberries and houses with legs. With your umbrella open the wind carries you over the abyss of clouds, all the way to King Morpheus's palace. Once through the door, Nemo plummets, crashes into his bed and wakes up, as in the last panel of every page.
+
+- **Minigame**: none, there is the abyss to cross.
+- **Items you need**: umbrella, star sceptre for the dragon.
+- **Music**: a lullaby that turns into a parade.
+
+## The three versions
+
+| Folder | In short | Technology |
 |---|---|---|
-| [`Ramp_Unity6`](Ramp_Unity6) | L'originale convertito all'Unity di oggi | Unity 6.7 (`6000.7.1f1`), grafica 2D |
-| [`Ramp_3D`](Ramp_3D) | Lo stesso progetto Unity, con la grafica in 3D | Unity 6.7 (`6000.7.1f1`), modelli 3D costruiti dal codice |
-| [`Ramp_Rust`](Ramp_Rust) | Il gioco 3D riscritto, senza Unity | Rust, OpenGL, WebAssembly; Windows e Fire TV |
+| [`Ramp_Unity6`](Ramp_Unity6) | The original converted to today's Unity | Unity 6.7 (`6000.7.1f1`), 2D graphics |
+| [`Ramp_3D`](Ramp_3D) | The same Unity project, with 3D graphics | Unity 6.7 (`6000.7.1f1`), 3D models built by code |
+| [`Ramp_Rust`](Ramp_Rust) | The 3D game rewritten, without Unity | Rust, OpenGL, WebAssembly; Windows and Fire TV |
 
-### 1. Ramp_Unity6: la conversione dell'originale
+### 1. Ramp_Unity6: converting the original
 
-È il gioco del 2014, scritto per Unity 4.x, portato all'Unity attuale. Disegni, suoni, livello e regole sono quelli di
-allora. È cambiato quello che nel frattempo era sparito da Unity:
+This is the 2014 game, written for Unity 4.x, ported to the current Unity. Artwork, sounds, level and rules are the ones from
+back then. What changed is what had disappeared from Unity in the meantime:
 
-- la vecchia rete integrata è stata riscritta su Unity Transport, con la ricerca automatica delle partite;
-- i comandi usano l'Input System, quindi funzionano anche gamepad e joystick;
-- menu e punteggi sono stati rifatti con l'interfaccia attuale, e la grafica passa per URP 2D;
-- in più c'è la versione web, per giocare con Jack dal telefono.
+- the old built-in networking was rewritten on Unity Transport, with automatic discovery of games;
+- controls use the Input System, so gamepads and joysticks work too;
+- menus and scores were redone with the current UI, and graphics go through URP 2D;
+- on top of that there is the web version, to play as Jack from a phone.
 
-### 2. Ramp_3D: lo stesso gioco con la grafica 3D
+### 2. Ramp_3D: the same game with 3D graphics
 
-Parte dal progetto precedente e ne cambia solo l'aspetto. Resta un platform 2D, con le stesse regole, la stessa fisica e
-la stessa rete, ma personaggi, oggetti e fondali sono modelli 3D con luci e ombre. I modelli non sono file importati: li
-costruisce il codice, in `Assets/Scripts/View3D`. Sotto il cofano gli sprite del 2014 ci sono ancora, invisibili, e
-decidono posizioni e animazioni.
+It starts from the previous project and changes only the looks. It is still a 2D platformer, with the same rules, the same physics and
+the same networking, but characters, objects and backdrops are 3D models with lights and shadows. The models are not imported files:
+code builds them, in `Assets/Scripts/View3D`. Under the hood the 2014 sprites are still there, invisible, and
+decide positions and animations.
 
-### 3. Ramp_Rust: senza Unity
+### 3. Ramp_Rust: without Unity
 
-È la versione 3D riscritta da capo in Rust, **senza Unity e senza le sue librerie**: fisica, animazioni, grafica, rete e
-menu sono nel repository, e si appoggiano solo a poche piccole librerie aperte per finestra, suoni, gamepad, caratteri e
-immagini. Livello e animazioni sono stati esportati dal progetto Unity, e i movimenti sono confrontati con quelli
-misurati lì. Il risultato è un solo eseguibile di circa 9 MB, contro gli oltre 130 MB di una build Unity. Lo stesso codice
-diventa WebAssembly per il browser del telefono e un APK per Amazon Fire TV.
+This is the 3D version rewritten from scratch in Rust, **without Unity and without its libraries**: physics, animation, graphics,
+networking and menus are in the repository, and rely only on a few small open libraries for window, sound, gamepad, fonts and
+images. Level and animations were exported from the Unity project, and movements are compared with those measured
+there. The result is a single executable of about 21 MB, music included, against the more than 130 MB of a Unity build.
+The same code becomes WebAssembly for the phone's browser and an APK for Amazon Fire TV.
 
-È anche la più curata negli ultimi dettagli. Rispetto alle altre due:
+It is also the most polished one. Compared with the other two:
 
-- i cubi partono mischiati, e si completano quando ogni riga è di un colore solo;
-- chi passa ubriaco dietro il muro non prende i diamanti;
-- le bevute di John, Jack e Mr ROB si vedono molto meglio;
-- le casse scendono sempre in primo piano;
-- il paracadute delle casse si affloscia e si ripiega con un movimento continuo;
-- Jack può entrare dal telefono anche a partita cominciata: il codice QR resta sempre in basso a destra;
-- Jack c'è solo quando qualcuno lo comanda: compare sfumando e, se muore, svanisce e ricompare alla partenza;
-- il cabinato suona una musica nuova, «La banda storta», composta apposta per il gioco.
+- the cubes start out shuffled, and are solved when every row is a single colour;
+- whoever passes drunk behind the wall does not collect the diamonds;
+- John, Jack and Mr ROB can be seen drinking much more clearly;
+- crates always come down in the foreground;
+- the crates' parachute goes limp and folds up in one continuous movement;
+- Jack can join from the phone even when the game has already started: the QR code always stays at the bottom right;
+- Jack is there only when someone is controlling him: he fades in and, if he dies, he fades out and reappears at the start;
+- characters and objects have many more details, move knees, ankles, wings and eyelids, and walk without sliding;
+- whoever crosses paths with John or Jack passes behind them, without clipping through them;
+- the arcade cabinet plays a new tune, "La banda storta", composed for this game;
+- after the 2014 level there are ten more, with different characters, minigames and music.
 
-![Il rompicapo dei cubi, con le istruzioni](docs/rust-cubi.jpg)
+![The cube puzzle, with its instructions](docs/rust-cubi.jpg)
 
-## Costruire e provare
+## Building and running
 
-Il repository contiene i sorgenti e tutto quello che serve per ricostruire gli eseguibili. Già pronti ci sono solo quelli
-della versione in Rust; le due versioni Unity vanno costruite.
+The repository contains the sources and everything needed to rebuild the executables. Only those of the Rust version are
+provided ready to use; the two Unity versions have to be built.
 
-- Windows: [`Ramp! Rust.exe`](Ramp_Rust/Build/Ramp!%20Rust.exe). Non è firmato, quindi al primo avvio Windows può chiedere
-  conferma.
+- Windows: [`Ramp! Rust.exe`](Ramp_Rust/Build/Ramp!%20Rust.exe). It is not signed, so on the first run Windows may ask for
+  confirmation.
 - Fire TV: [`Ramp-FireTV.apk`](Ramp_Rust/Build/Ramp-FireTV.apk).
 
-### Installare l'APK su Fire TV
+### Installing the APK on Fire TV
 
-Serve un Fire TV con **Fire OS** e OpenGL ES 3. I modelli con Vega OS non accettano APK, e i più vecchi, come il Fire TV
-Stick di seconda generazione, si fermano a OpenGL ES 2.
+You need a Fire TV with **Fire OS** and OpenGL ES 3. Models with Vega OS do not accept APKs, and the oldest ones, such as the
+second-generation Fire TV Stick, stop at OpenGL ES 2.
 
-> L'APK è una prima versione: è stato costruito e controllato sul PC, ma non ancora provato su un Fire TV.
+> The APK is a first version: it was built and checked on a PC, but has not been tried on a Fire TV yet.
 
-1. Sul Fire TV si apre *Impostazioni > La mia Fire TV > Opzioni sviluppatore*. Se la voce manca, compare premendo sette
-   volte OK sul nome del dispositivo in *Informazioni*.
-2. Si installa dallo store Amazon l'app **Downloader** e, nelle opzioni sviluppatore, le si permette di installare app
-   sconosciute.
-3. In Downloader si scrive l'indirizzo
-   `https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk` e si conferma l'installazione.
+1. On the Fire TV open *Settings > My Fire TV > Developer options*. If the entry is missing, press OK seven times on the device
+   name under *About* to make it appear.
+2. Install the **Downloader** app from the Amazon store and, in the developer options, allow it to install unknown
+   apps.
+3. In Downloader type the address
+   `https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk` and confirm the installation.
 
-In alternativa, da un PC con `adb` e il *Debug ADB* attivo sul televisore: `adb connect <indirizzo del Fire TV>` e poi
+Alternatively, from a PC with `adb` and *ADB debugging* enabled on the TV: `adb connect <Fire TV address>` and then
 `adb install -r Ramp-FireTV.apk`.
 
 ### Rust
 
-Servono Windows e [Rust](https://rustup.rs).
+You need Windows and [Rust](https://rustup.rs).
 
 ```powershell
 cd Ramp_Rust
@@ -151,25 +287,25 @@ rustup target add wasm32-unknown-unknown
 .\costruisci.ps1
 ```
 
-`costruisci.ps1` costruisce prima la versione web e poi il programma che la contiene: `Build\Ramp! Rust.exe`, un file solo che
-non va installato. Le prove automatiche di regole, fisica e rete si lanciano con `cargo test`. Altri dettagli, compreso
-cosa fare se il telefono non si collega, sono in [`LEGGIMI.md`](Ramp_Rust/LEGGIMI.md).
+`costruisci.ps1` first builds the web version and then the program that contains it: `Build\Ramp! Rust.exe`, a single file that
+needs no installation. The automatic tests for rules, physics and networking are run with `cargo test`. More details, including
+what to do if the phone does not connect, are in [`LEGGIMI.md`](Ramp_Rust/LEGGIMI.md) (in Italian).
 
-Per l'APK, dopo `costruisci.ps1`, si lancia `costruisci-apk.ps1`: gli strumenti Android che servono sono elencati all'inizio
-dello script. Non servono né Android Studio né Gradle.
+For the APK, after `costruisci.ps1`, run `costruisci-apk.ps1`: the Android tools it needs are listed at the top
+of the script. Neither Android Studio nor Gradle is required.
 
 ### Unity
 
-Serve Unity `6000.7.1f1` con il modulo *Web Build Support*.
+You need Unity `6000.7.1f1` with the *Web Build Support* module.
 
-1. Si apre `Ramp_Unity6` oppure `Ramp_3D` da Unity Hub. La scena è `Assets/Scenes/Demo.unity`.
-2. Dal menu **Ramp!** si sceglie *Crea versione web*: è quella che il gioco consegna ai telefoni.
-3. Sempre dal menu **Ramp!** si sceglie *Crea build Windows*, che incorpora la versione web appena creata.
+1. Open `Ramp_Unity6` or `Ramp_3D` from Unity Hub. The scene is `Assets/Scenes/Demo.unity`.
+2. From the **Ramp!** menu choose *Crea versione web* (create web version): it is the one the game serves to phones.
+3. Again from the **Ramp!** menu choose *Crea build Windows* (create Windows build), which embeds the web version just created.
 
-L'ordine conta: le due versioni devono essere allineate. Le prove automatiche sono in `Assets/Tests`.
+The order matters: the two versions must be aligned. The automatic tests are in `Assets/Tests`.
 
-## Note
+## Notes
 
-- È un progetto didattico, senza scopo di lucro, pubblicato per nostalgia e per divertimento.
-- Font, effetti sonori, musiche e alcune immagini risalgono al 2014 e possono appartenere ai rispettivi autori; nomi e
-  personaggi citati appartengono ai legittimi proprietari. Chi riconosce qualcosa di suo può aprire una *issue*.
+- This is an educational, non-profit project, published out of nostalgia and for fun.
+- Fonts, sound effects, music and some images date back to 2014 and may belong to their respective authors; the names and
+  characters mentioned belong to their rightful owners. The models and the music of the levels from the second one onwards are original. If you recognise something of yours, feel free to open an *issue*.

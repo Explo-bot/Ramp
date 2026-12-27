@@ -2,7 +2,7 @@
 use crate::hud::Hud;
 use crate::image::Image;
 use crate::math::*;
-use crate::meshkit::{Mesh, Vertex};
+use crate::meshkit::{Mesh, MeshKit, Vertex};
 use crate::model::{Mat, Model, Shapes, TEXT_PX};
 use fontdue::Font;
 use miniquad::*;
@@ -33,7 +33,7 @@ void main() {
 const FRAG: &str = "
 in vec3 v_ws; in vec3 v_n; in vec2 v_uv; in vec4 v_col; in vec3 v_sh;
 uniform sampler2D t_base; uniform sampler2D t_shadow;
-uniform vec4 u_eye; uniform vec4 u_light; uniform vec4 u_tint; uniform vec4 u_params;
+uniform vec4 u_eye; uniform vec4 u_light; uniform vec4 u_tint; uniform vec4 u_params; uniform vec4 u_haze; uniform vec4 u_air;
 out vec4 o_col;
 float shadow() {
 	if (v_sh.x <= 0.0 || v_sh.x >= 1.0 || v_sh.y <= 0.0 || v_sh.y >= 1.0 || v_sh.z >= 1.0) return 1.0;
@@ -78,7 +78,9 @@ void main() {
 		col = mix(col, albedo, glow);
 	}
 	float haze = clamp((v_ws.z - 25.0) / 330.0, 0.0, 1.0) * u_params.y;
-	o_col = vec4(mix(col, vec3(0.80, 0.90, 0.99), haze), 1.0);
+	// di notte o sott'acqua la luce è un'altra; quello che brilla di suo resta com'è
+	col *= mix(u_air.rgb, vec3(1.0), glow);
+	o_col = vec4(mix(col, u_haze.rgb, haze), 1.0);
 }";
 const SHADOW_VERT: &str = "
 in vec3 a_pos; in vec3 a_n; in vec2 a_uv; in vec4 a_col;
@@ -101,7 +103,7 @@ void main() { o_col = texture(t_base, v_uv) * v_col; }";
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct Toon { vp: [f32; 16], sun: [f32; 16], model: [f32; 16], nx: [f32; 4], ny: [f32; 4], nz: [f32; 4], light: [f32; 4], eye: [f32; 4], tint: [f32; 4], params: [f32; 4] }
+struct Toon { vp: [f32; 16], sun: [f32; 16], model: [f32; 16], nx: [f32; 4], ny: [f32; 4], nz: [f32; 4], light: [f32; 4], eye: [f32; 4], tint: [f32; 4], params: [f32; 4], haze: [f32; 4], air: [f32; 4] }
 #[repr(C)]
 struct Cast { sun: [f32; 16], model: [f32; 16] }
 
@@ -127,12 +129,16 @@ pub struct Renderer {
 	pub font: Font,
 	pub atlas: Atlas,
 	scenery: Vec<(usize, [f32; 2], bool)>, // forma, luce propria e foschia, segue la telecamera
+	haze: [f32; 4],
+	air: [f32; 4],
 	pub draws: usize,
+	pub faces: usize,
 }
 
 /// Inquadratura: matrice, occhio, matrice del sole.
 struct Shot { vp: M4, eye: V3, sun: M4, shadows: bool }
 
+const HAZE: [f32; 4] = [0.80, 0.90, 0.99, 1.0];
 pub const FOV: f32 = 34.0;
 const TILT: f32 = 6.0;
 pub fn sun() -> V3 { -(Q::euler(46.0, 28.0, 0.0) * V3::FORWARD) }
@@ -171,7 +177,7 @@ impl Renderer {
 			ctx.new_shader(ShaderSource::Glsl { vertex: &v, fragment: &f }, meta).expect("shader")
 		};
 		use UniformType::{Float4, Mat4};
-		let toon = shader(VERT, FRAG, &["t_base", "t_shadow"], &[("u_vp", Mat4), ("u_sun", Mat4), ("u_model", Mat4), ("u_nx", Float4), ("u_ny", Float4), ("u_nz", Float4), ("u_light", Float4), ("u_eye", Float4), ("u_tint", Float4), ("u_params", Float4)]);
+		let toon = shader(VERT, FRAG, &["t_base", "t_shadow"], &[("u_vp", Mat4), ("u_sun", Mat4), ("u_model", Mat4), ("u_nx", Float4), ("u_ny", Float4), ("u_nz", Float4), ("u_light", Float4), ("u_eye", Float4), ("u_tint", Float4), ("u_params", Float4), ("u_haze", Float4), ("u_air", Float4)]);
 		let cast = shader(SHADOW_VERT, SHADOW_FRAG, &[], &[("u_sun", Mat4), ("u_model", Mat4)]);
 		let flat = shader(HUD_VERT, HUD_FRAG, &["t_base"], &[("u_size", Float4)]);
 		let v3d = [VertexAttribute::new("a_pos", VertexFormat::Float3), VertexAttribute::new("a_n", VertexFormat::Float3), VertexAttribute::new("a_uv", VertexFormat::Float2), VertexAttribute::new("a_col", VertexFormat::Byte4)];
@@ -199,12 +205,14 @@ impl Renderer {
 			textures.insert(name.to_string(), t);
 		}
 		let atlas = Atlas::new(&mut *ctx);
-		let scenery = vec![
-			(images.get("cielo", crate::scenery::sky), [1.0, 0.0], true),
-			(images.get("colline", crate::scenery::hills), [0.0, 1.0], false),
-			(images.get("nuvole", crate::scenery::clouds), [0.55, 0.5], false),
-		];
-		Renderer { ctx, toon, cast, flat, meshes: vec![], textures, white, map, map_pass, flat_vb, flat_ib, font, atlas, scenery, draws: 0 }
+		let scenery = vec![];
+		Renderer { ctx, toon, cast, flat, meshes: vec![], textures, white, map, map_pass, flat_vb, flat_ib, font, atlas, scenery, haze: HAZE, air: [1.0; 4], draws: 0, faces: 0 }
+	}
+	/// Il panorama, la foschia e la luce di un quadro.
+	pub fn panorama(&mut self, n: usize, sh: &mut Shapes) {
+		let (parts, haze, air) = if n == 0 { ([("cielo", crate::scenery::sky as fn(&mut MeshKit), [1.0, 0.0], true), ("colline", crate::scenery::hills, [0.0, 1.0], false), ("nuvole", crate::scenery::clouds, [0.55, 0.5], false)], HAZE, [1.0; 4]) } else { crate::dreams::backdrop(n) };
+		self.scenery = parts.iter().map(|&(name, f, light, follow)| (sh.get(name, f), light, follow)).collect();
+		(self.haze, self.air) = (haze, air);
 	}
 
 	pub fn texture(&self, name: &str) -> TextureId { self.textures.get(name).copied().unwrap_or(self.white) }
@@ -270,9 +278,10 @@ impl Renderer {
 				let k = |v: V3| [v.x * s, v.y * s, v.z * s, 0.0];
 				let g = &self.meshes[id];
 				self.ctx.apply_bindings_from_slice(&[g.vb], g.ib, &[tex, self.map]);
-				self.ctx.apply_uniforms(UniformsSource::table(&Toon { vp: if m.front { near.0 } else { shot.vp.0 }, sun: shot.sun.0, model: n.world.0, nx: k(c[0]), ny: k(c[1]), nz: k(c[2]), light: if m.front && shot.shadows { [l.x, l.y, l.z, 0.2] } else { light }, eye: [shot.eye.x, shot.eye.y, shot.eye.z, 0.0], tint: [m.tint.r, m.tint.g, m.tint.b, m.alpha], params: [glow, 1.0, cut, 0.0] }));
+				self.ctx.apply_uniforms(UniformsSource::table(&Toon { vp: if m.front { near.0 } else { shot.vp.0 }, sun: shot.sun.0, model: n.world.0, nx: k(c[0]), ny: k(c[1]), nz: k(c[2]), light: if m.front && shot.shadows { [l.x, l.y, l.z, 0.2] } else { light }, eye: [shot.eye.x, shot.eye.y, shot.eye.z, 0.0], tint: [m.tint.r, m.tint.g, m.tint.b, m.alpha], params: [glow, 1.0, cut, 0.0], haze: self.haze, air: if shot.shadows { self.air } else { [1.0; 4] } }));
 				self.ctx.draw(0, g.n, 1);
 				self.draws += 1;
+				self.faces += g.n as usize / 3;
 			}
 		}
 	}
@@ -281,7 +290,7 @@ impl Renderer {
 	/// (z = 0) mostra la stessa area di quella 2D.
 	pub fn scene(&mut self, cam: V2, size: f32, models: &[Model], sh: &Shapes) {
 		self.upload(sh);
-		self.draws = 0;
+		(self.draws, self.faces) = (0, 0);
 		let (w, h) = window::screen_size();
 		let aspect = w / h.max(1.0);
 		let tan = (FOV * 0.5 * DEG).tan();
@@ -320,11 +329,12 @@ impl Renderer {
 				self.ctx.apply_uniforms(UniformsSource::table(&Cast { sun: suncam.0, model: n.world.0 }));
 				self.ctx.draw(0, g.n, 1);
 				self.draws += 1;
+				self.faces += g.n as usize / 3;
 			}
 		}
 		self.ctx.end_render_pass();
 
-		self.ctx.begin_default_pass(PassAction::clear_color(0.804, 0.914, 0.984, 1.0));
+		self.ctx.begin_default_pass(PassAction::clear_color(self.haze[0], self.haze[1], self.haze[2], 1.0));
 		let shot = Shot { vp, eye, sun: suncam, shadows: true };
 		self.models(&shot, models.iter(), sh);
 		// panorama per ultimo: gran parte è già coperta
@@ -336,7 +346,7 @@ impl Renderer {
 			let model = M4::trs(if follow { at } else { V3::ZERO }, Q::ID, V3::ONE);
 			let g = &self.meshes[id];
 			self.ctx.apply_bindings_from_slice(&[g.vb], g.ib, &[self.white, self.map]);
-			self.ctx.apply_uniforms(UniformsSource::table(&Toon { vp: vp.0, sun: suncam.0, model: model.0, nx: [1., 0., 0., 0.], ny: [0., 1., 0., 0.], nz: [0., 0., 1., 0.], light: [l.x, l.y, l.z, 0.0], eye: [eye.x, eye.y, eye.z, 0.0], tint: [1.0; 4], params: [glow, haze, 0.0, 0.0] }));
+			self.ctx.apply_uniforms(UniformsSource::table(&Toon { vp: vp.0, sun: suncam.0, model: model.0, nx: [1., 0., 0., 0.], ny: [0., 1., 0., 0.], nz: [0., 0., 1., 0.], light: [l.x, l.y, l.z, 0.0], eye: [eye.x, eye.y, eye.z, 0.0], tint: [1.0; 4], params: [glow, haze, 0.0, 0.0], haze: self.haze, air: self.air }));
 			self.ctx.draw(0, g.n, 1);
 		}
 	}

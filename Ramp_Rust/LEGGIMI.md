@@ -14,18 +14,27 @@ Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
 - **Se il telefono non si collega**: usa la stessa rete Wi-Fi del PC (non i dati del cellulare né la rete ospiti). Il codice
   resta valido anche a partita cominciata. Quando il telefono apre la pagina il PC scrive `Phone found`; se poi il gioco
   non parte, il PC mostra il motivo. Se `Phone found` non compare, il telefono non raggiunge il PC.
-- **Tasti**: frecce, Spazio salta, Invio usa l'arma, Tab cambia arma, F11 o Alt+Invio schermo intero.
-- **A livello finito** compare il pulsante per ricominciare: `R`, un clic o un tocco, Start sul gamepad, OK sul televisore.
-  In due può premerlo anche Jack: la partita riparte per tutti e due senza ricollegarsi.
+- **Tasti**: frecce, Spazio salta, Invio usa l'arma, Tab cambia arma, M mostra tutto il quadro o torna al personaggio, F11 o
+  Alt+Invio schermo intero.
+- **Uscire**: Esc (Select sul gamepad, Indietro sul telecomando) apre il cartello «Wake up?»: si continua, si torna al menu o si
+  chiude il gioco. Il gioco intanto si ferma, tranne quando Jack è nello stesso quadro. Dal menu, Esc chiude il gioco.
+- **I quadri** sono undici: quello del 2014 e altri dieci ispirati ai libri. Passando la porta si perdono gli oggetti, ma non i
+  punti, e non si torna indietro. In due, chi passa la porta porta con sé anche l'altro, se è nello stesso quadro.
+- **Chi muore** sceglie: `R` riparte dal quadro in cui si trova, `N` dall'inizio. In due la scelta vale solo per chi è morto:
+  se torna all'inizio, l'altro resta nel quadro in cui era arrivato e continua da lì. Si può quindi giocare in due quadri
+  diversi; quando chi è rimasto indietro raggiunge l'altro, si ritrovano nella stessa partita.
+- **A gioco finito** compare il pulsante per ricominciare: `R`, un clic o un tocco, Start sul gamepad, OK sul televisore.
+  In due riparte solo chi lo preme, senza ricollegarsi.
 - **Debug**: avviando `Build\Ramp! Rust debug.bat`, o l'exe con l'opzione `debug`, i tasti numerici servono a provare il
   livello. `0` mostra l'elenco dei tasti sullo schermo, e premuto di nuovo lo toglie. `1` porta al cubo, `2` alla piattaforma
   prima del maiale con le frecce, `3` a quella degli invasori spaziali, `4` accanto alla porta finale. `5` aggiunge una
   moneta, `6` un'astronave, `7` un sasso, `8` l'invulnerabilità, fino a 8 oggetti. Ombrello, botte e bomba non ci sono:
-  in questo livello non fanno nulla.
-- **Gamepad**: levetta o croce, A salta, X usa l'arma, Y cambia. **Joystick**: pulsanti 1, 2 e 3.
+  in questo livello non fanno nulla. Negli altri quadri l'elenco cambia: i posti, gli oggetti che servono lì e il passaggio al
+  quadro seguente. Con `"Ramp! Rust.exe" debug 4` si parte dal quadro 4; 12 è il risveglio finale.
+- **Gamepad**: levetta o croce, A salta, X usa l'arma, Y cambia, Start mostra tutto il quadro, Select per uscire. **Joystick**: pulsanti 1, 2 e 3.
 - **Fire TV** (`Build\Ramp-FireTV.apk`): controller Bluetooth come sopra. Telecomando: anello, OK o Play salta, Avanti
-  veloce usa l'arma, Indietro veloce o Menu la cambia. OK premuto appena lasciato l'anello salta in quella direzione.
-  Indietro due volte torna al menu; dal menu chiude il gioco.
+  veloce usa l'arma, Indietro veloce la cambia, Menu mostra tutto il quadro. OK premuto appena lasciato l'anello salta in quella direzione.
+  Indietro chiede se uscire; dal menu chiude il gioco, come il pulsante «Exit the game».
 
 ## Diverso dalle versioni Unity
 
@@ -55,14 +64,20 @@ Prove automatiche (regole, fisica e rete): `cargo test`
 | `world.rs`, `player.rs`, `physics.rs`, `gui.rs` | regole e fisica, con gli stessi tempi e le stesse misure di Unity |
 | `data.rs`, `assets/` | livello e animazioni esportati da Unity, immagini, suoni |
 | `meshkit.rs`, `props.rs`, `scenery.rs`, `body.rs`, `factory.rs`, `model.rs` | i modelli 3D, costruiti dal programma |
+| `stage.rs`, `maps.rs` | i quadri dal secondo in poi: le regole e le mappe, scritte come testo |
+| `toys.rs`, `cast.rs`, `sets.rs`, `detail.rs`, `dreams.rs` | i loro modelli: oggetti, personaggi, varchi e scene, particolari, sfondi |
+| `gait.rs` | il passo di chi cammina: il piede a terra non scivola, ginocchia e caviglie lo seguono |
+| `tests.rs`, `explorer.rs` | le prove; `explorer.rs` è un giocatore automatico che finisce ogni quadro con i comandi veri |
 | `render.rs`, `hud.rs` | grafica (OpenGL / WebGL 2), ombre, scritte |
 | `net.rs`, `session.rs`, `qr.rs` | collegamento WebSocket, server della pagina, ricerca, partita in due, codice QR |
 | `menu.rs`, `controls.rs`, `audio.rs`, `app.rs` | menu, comandi, suoni, ciclo del gioco |
 | `web/` | pagina e JavaScript per il browser |
 | `android/` | attività Java, manifesto e immagini dell'APK |
-| `musica/` | programma (Node) che compone la musica del cabinato, «La banda storta», e altri due brani originali |
+| `musica/` | programma (Node) che compone la musica del cabinato, «La banda storta», e altri due brani originali; `quadri.cjs` compone le musiche dei dieci quadri nuovi |
 
 La musica si rigenera con `node musica/componi.cjs 2 banda.wav`; con ffmpeg si convertono poi `assets/snd/sottofondo.ogg`
-(`-af volume=-6.7dB -b:a 84k`) e `web/snd/sottofondo.mp3` (`-af volume=-6.1dB -ac 1 -b:a 128k`).
+(`-af volume=-6.7dB -b:a 84k`) e `web/snd/sottofondo.mp3` (`-af volume=-6.1dB -ac 1 -b:a 128k`). Quelle dei quadri con
+`node musica/quadri.cjs 1 quadro1.wav` (da 1 a 10), portate con ffmpeg a -19,5 LUFS in `assets/snd/quadro1.ogg` (`-q:a 3.5`) e
+`web/snd/quadro1.mp3` (`-b:a 112k`). Il gioco le carica solo quando si entra nel loro quadro.
 
 Librerie usate: miniquad (finestra e grafica), quad-snd (suoni PC e TV), gilrs (gamepad PC), fontdue (caratteri), png.

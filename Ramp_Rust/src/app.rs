@@ -10,15 +10,16 @@ use crate::menu::{Act, Menu};
 use crate::model::{Model, Shapes};
 use crate::render::Renderer;
 use crate::session::{Note, Session};
+use crate::stage::EPILOGUE;
 use crate::web::{TV, WEB};
-use crate::world::{Input, World};
+use crate::world::{Input, Role, World};
 use miniquad::*;
 use std::collections::HashMap;
 use std::rc::Rc;
 
 macro_rules! images { ($($n:literal),+) => { [$(($n, include_bytes!(concat!("../assets/tex/", $n, ".png")) as &[u8])),+] } }
 
-pub struct View { pub r: Renderer, sh: Shapes, factory: Factory, models: Vec<Model>, slot: Vec<usize>, t: f32 }
+pub struct View { pub r: Renderer, sh: Shapes, factory: Factory, models: Vec<Model>, slot: Vec<usize>, t: f32, birth: u32, place: usize }
 impl View {
 	pub fn new() -> View {
 		// disegni usati dai modelli
@@ -32,16 +33,29 @@ impl View {
 			let (size, m) = factory::icon(n, &mut sh);
 			r.photo(&format!("foto:{n}"), size, &m, &sh);
 		}
+		for i in 8..crate::stage::ITEMS.len() {
+			let (size, m) = crate::dreams::icon(i as i32, &mut sh);
+			r.photo(&format!("foto:item{i}"), size, &m, &sh);
+		}
 		r.put_image("disco", &shape(disc));
 		r.put_image("freccia", &shape(arrow));
-		View { r, sh, factory: Factory::default(), models: vec![], slot: vec![], t: 0.0 }
+		View { r, sh, factory: Factory::default(), models: vec![], slot: vec![], t: 0.0, birth: 0, place: 0 }
 	}
-	/// Dimentica i modelli: la partita ricomincia.
-	pub fn reset(&mut self) { self.models.clear(); self.slot.clear(); self.factory = Factory::default(); }
+	/// Un altro quadro, o lo stesso da capo: si dimenticano i modelli e si prepara il panorama.
+	fn reset(&mut self, w: &World) {
+		self.models.clear();
+		self.slot.clear();
+		self.factory = Factory::default();
+		self.birth = w.birth;
+		self.place = usize::MAX;
+	}
 
 	/// Allinea i modelli agli oggetti del gioco e disegna la scena.
 	pub fn draw(&mut self, w: &World, dt: f32) {
 		let dt = dt.min(0.1);
+		if self.birth != w.birth { self.reset(w); }
+		let place = crate::sets::place(w.d.n, w.cam.x - crate::stage::ZERO.x);
+		if place != self.place { self.place = place; self.r.panorama(place, &mut self.sh); }
 		self.t += dt;
 		self.slot.resize(w.o.len(), usize::MAX);
 		for (i, o) in w.o.iter().enumerate() {
@@ -63,16 +77,16 @@ impl View {
 }
 
 pub struct App {
-	w: World, lib: data::Library, view: View, hud: Hud, audio: Audio, controls: Controls, menu: Menu,
+	w: World, lib: Rc<data::Library>, view: View, hud: Hud, audio: Audio, controls: Controls, menu: Menu, exit: Menu,
 	session: Option<Session>, #[cfg(not(target_arch = "wasm32"))] search: Option<crate::net::Search>,
-	goodbye: Option<String>, last: f64, start: f64, full: bool, frames: u32, speed: Speed, leave_until: f64, restart_at: f64, asleep: bool,
+	goodbye: Option<String>, last: f64, start: f64, full: bool, frames: u32, speed: Speed, restart_at: f64, asleep: bool,
 	#[cfg(not(target_arch = "wasm32"))] url: String, #[cfg(not(target_arch = "wasm32"))] url_at: f64,
 	#[cfg(not(target_arch = "wasm32"))] script: Option<Script>,
 }
 
 /// Prova automatica: comandi a tempo e fotografie.
 #[cfg(not(target_arch = "wasm32"))]
-struct Script { steps: Vec<(f64, String)>, t: f64, input: Input, pace: Option<f32> }
+struct Script { steps: Vec<(f64, String)>, t: f64, input: Input, pace: Option<f32>, follow: Option<(String, f32)> }
 
 /// Sul telefono, se in partita si resta sotto i 28 fotogrammi, si disegnano meno punti.
 struct Speed { since: f64, frames: u32, scale: f32, before: f64, settled: bool }
@@ -83,9 +97,9 @@ impl App {
 		let w = World::new(&lib, (date::now() * 1000.0) as u64);
 		let now = date::now();
 		let mut a = App {
-			w, lib, view: View::new(), hud: Hud::new(), audio: Audio::new(), controls: Controls::new(), menu: Menu::default(), session: None,
+			w, lib, view: View::new(), hud: Hud::new(), audio: Audio::new(), controls: Controls::new(), menu: Menu::default(), exit: Menu::default(), session: None,
 			#[cfg(not(target_arch = "wasm32"))] search: None,
-			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false }, leave_until: 0.0, restart_at: 0.0, asleep: false,
+			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false }, restart_at: 0.0, asleep: false,
 			#[cfg(not(target_arch = "wasm32"))] url: String::new(), #[cfg(not(target_arch = "wasm32"))] url_at: 0.0,
 			#[cfg(not(target_arch = "wasm32"))] script: script(),
 		};
@@ -105,6 +119,7 @@ impl App {
 		self.menu.button([80.0, 25.0, 150.0, 40.0], "A new game with John", Act::Single);
 		self.menu.button([80.0, 70.0, 150.0, 28.0], "John waits for Jack", Act::Host);
 		self.menu.button([80.0, 125.0, 150.0, 40.0], "Join a game with Jack", Act::Search);
+		self.menu.button([14.0, 382.0, 256.0, 32.0], if TV { "Exit the game" } else { "Esc: Exit the game" }, Act::Quit);
 		// Jack può già entrare dal telefono: la partita comincia quando arriva
 		if self.listen() { self.show_qr(-112.0); }
 		if let Some(m) = self.goodbye.take() { self.w.gui.fading(&m, 4.0, self.w.now); }
@@ -181,6 +196,7 @@ impl App {
 			Act::Single => {
 				// la porta resta aperta: Jack può inquadrare il codice prima e collegarsi anche a partita cominciata
 				self.play(1);
+				if let Some(n) = first_stage() { self.go(n, true); }
 			}
 			Act::Alone => self.play(1),
 			#[cfg(not(target_arch = "wasm32"))]
@@ -205,8 +221,19 @@ impl App {
 			Act::Join(address) => self.join(&address),
 			Act::Connect => { let a = self.menu.address.clone(); self.join(&a); }
 			Act::Again => self.join(""),
-			// Jack lo chiede a John, che ricomincia per tutti e due
-			Act::Restart => if self.w.is_client() { if let Some(s) = &mut self.session { s.restart(); } } else { self.restart(); }
+			Act::Stay => self.exit.clear(),
+			Act::Home => self.home(),
+			// chi sta giocando con noi lo viene a sapere subito
+			Act::Quit => { self.stop(); crate::web::leave(); }
+			// ricomincia solo chi lo chiede: l'altro resta nel quadro in cui è arrivato
+			Act::Restart => self.go(0, false),
+			// se c'è anche l'altro il quadro continua: chi è morto torna alla partenza a mani vuote
+			Act::Here => {
+				self.menu.clear();
+				self.w.gui.set_text("");
+				if self.w.is_client() || self.session.as_ref().is_some_and(|s| s.together) { self.w.respawn(); }
+				else { if let Some(s) = &mut self.session { s.renewed(); } let w = self.w.again(); self.enter(w, Role::Server); }
+			}
 		}
 	}
 	#[cfg(not(target_arch = "wasm32"))]
@@ -226,7 +253,8 @@ impl App {
 			}
 		}
 	}
-	fn play(&mut self, me: usize) { if self.w.me == 0 { self.menu.clear(); self.w.debug = debug(); self.w.play(me); } }
+	fn play(&mut self, me: usize) { if self.w.me == 0 { self.start(me, if me == 1 { Role::Server } else { Role::Client }); } }
+	fn start(&mut self, me: usize, role: Role) { self.menu.clear(); self.w.debug = debug(); self.w.play_as(me, role); }
 
 	fn network(&mut self) {
 		let now = self.time();
@@ -234,15 +262,19 @@ impl App {
 		if let Some(m) = self.session.as_ref().filter(|s| !s.ready).and_then(|s| s.host.as_ref()).and_then(|h| h.news()) { self.tell(&m, 6.0); }
 		while let Some(s) = &mut self.session {
 			let Some(note) = s.update(&mut self.w, now) else { break };
-			let server = !self.w.is_client() && self.w.linked && !WEB && s.is_server();
+			let server = s.is_server();
+			let other = if server { "Jack" } else { "John" };
 			match note {
-				Note::Joined if server => {
+				Note::Joined if server && !s.together => { // Jack si è collegato
 					if self.w.me != 0 { self.tell("Jack is here !", 3.0); } else { self.play(1); }
-					self.w.gui.points_jack = 0;
+					self.w.gui.points_other = 0;
 					self.session.as_mut().unwrap().welcome(&mut self.w);
 				}
-				Note::Joined => self.play(2),
-				Note::Restart => self.restart(),
+				Note::Joined => if self.w.me == 0 { self.start(if server { 1 } else { 2 }, Role::Client); }, // accolto
+				// se siamo passati insieme si legge ancora il titolo del quadro
+				Note::Met => { s.welcome(&mut self.w); if self.w.now > 3.5 { self.tell(&format!("{other} is here !"), 3.0); } }
+				Note::Away(n) => self.tell(&if n == EPILOGUE { format!("{other} has reached the end !") } else { format!("{other} goes to level {}", n + 1) }, 3.0),
+				Note::Follow(n) => self.go(n, false),
 				Note::Left(m) if server => self.tell(&m, 3.0),
 				Note::Left(m) if self.w.me == 0 => self.no_game(&m),
 				Note::Left(m) => {
@@ -253,19 +285,38 @@ impl App {
 			}
 		}
 	}
-	/// Partita nuova, senza passare dal menu e senza perdere il collegamento.
-	fn restart(&mut self) {
-		let (me, linked, volume, help) = (self.w.me, self.w.linked, self.w.music_volume, self.w.help);
-		self.w = World::new(&self.lib, (self.time() * 1000.0) as u64 + 7);
-		(self.w.linked, self.w.music_volume, self.w.help) = (linked, volume, help);
-		self.view.reset();
-		self.play(me);
-		if me == 1 { if let Some(s) = &mut self.session { s.restart(); } }
+	/// Si gioca in un altro quadro senza passare dal menu e senza perdere il collegamento. Con `follow` chi è nel mio stesso
+	/// quadro viene con me; se no ci vado da solo, e se l'altro è già lì mi accoglie lui.
+	fn go(&mut self, n: usize, follow: bool) {
+		let w = self.w.fresh(n);
+		let wait = self.session.as_mut().is_some_and(|s| s.moved(n, follow));
+		self.enter(w, if wait { Role::Client } else { Role::Server });
 	}
-	/// A livello finito, dopo un momento, compare il pulsante per ricominciare.
+	fn enter(&mut self, w: World, role: Role) {
+		let me = self.w.me;
+		self.w = w;
+		self.start(me, role);
+		if !self.w.dream() { // si riparte già davanti al personaggio, senza attraversare tutto il quadro
+			let at = self.w.o[self.w.players[me - 1].obj].pos;
+			(self.w.eye, self.w.cam, self.w.focus) = (at, at, at);
+		}
+	}
+	/// Attraversata la porta si passa al quadro seguente; chi muore sceglie da dove ripartire.
+	fn progress(&mut self) {
+		if self.w.ended && self.w.d.n < EPILOGUE && self.w.is_server() && self.w.now > self.w.d.left_at + 4.0 { self.go(self.w.d.n + 1, true); }
+		if self.w.d.dead && self.menu.empty() && !self.w.ended {
+			self.w.gui.set_text("Ouch!\nWhere do you want to restart?");
+			let keys = !TV && !self.controls.touched;
+			let label = |key: &str, s: &str| if keys { format!("{key}: {s}") } else { s.to_string() };
+			self.menu.center([0.0, 112.0, 330.0, 46.0], &label("R", "Restart from this level"), Act::Here);
+			self.menu.center([0.0, 167.0, 330.0, 46.0], &label("N", "Restart from the beginning"), Act::Restart);
+			self.menu.choose_first();
+		}
+	}
+	/// Finito l'ultimo quadro, dopo un momento, compare il pulsante per ricominciare.
 	fn offer_restart(&mut self) {
 		let now = self.time();
-		if self.w.me == 0 || !self.w.ended { self.restart_at = 0.0; return; }
+		if self.w.me == 0 || !self.w.ended || self.w.d.n != EPILOGUE { self.restart_at = 0.0; return; }
 		if self.restart_at == 0.0 { self.restart_at = now + 1.5; }
 		if now < self.restart_at || !self.menu.empty() { return; }
 		let label = if TV { "Press OK to play again" } else if self.controls.touched { "Tap here to play again" } else { "Press R to play again" };
@@ -276,18 +327,26 @@ impl App {
 	/// Chiude la partita e torna al menu.
 	fn home(&mut self) {
 		self.stop();
+		self.exit.clear();
 		self.w = World::new(&self.lib, (self.time() * 1000.0) as u64 + 7);
-		self.view.reset();
 		self.open_menu();
 	}
-	/// Tasto Indietro del televisore: in partita va premuto due volte, sulla prima pagina chiude il gioco.
+	/// Esc, Indietro sul telecomando o Select sul gamepad: in partita chiede se uscire (e premuto di nuovo ci ripensa), nelle
+	/// altre pagine torna alla prima, e dalla prima chiude il gioco. Sul telefono si chiude la pagina e basta.
 	fn back(&mut self) {
-		let now = self.time();
-		if self.menu.first_page() { crate::web::leave(); }
+		if WEB { return; }
+		if !self.exit.empty() { self.exit.clear(); }
+		else if self.menu.first_page() { self.act(Act::Quit); }
 		else if self.w.me == 0 { self.act(Act::Back); }
-		else if now < self.leave_until { self.leave_until = 0.0; self.home(); }
-		else { self.leave_until = now + 3.0; self.w.gui.fading("Press BACK again\nto leave the game", 3.0, self.w.now); }
+		else {
+			self.exit.center([0.0, -12.0, 330.0, 46.0], if TV { "Keep dreaming" } else { "Esc: Keep dreaming" }, Act::Stay);
+			self.exit.center([0.0, 46.0, 330.0, 46.0], "Back to the menu", Act::Home);
+			self.exit.center([0.0, 104.0, 330.0, 46.0], "Exit the game", Act::Quit);
+			self.exit.choose_first();
+		}
 	}
+	/// Mentre si decide se uscire il sogno si ferma, a meno che nello stesso quadro ci sia anche l'altro.
+	fn paused(&self) -> bool { !self.exit.empty() && !self.w.is_client() && !self.session.as_ref().is_some_and(|s| s.together) }
 
 	/// Disegna meno punti se il telefono o il televisore non ce la fa; se non serve (per esempio col risparmio energetico, che
 	/// ferma tutto a 30) torna alla risoluzione piena.
@@ -304,17 +363,20 @@ impl App {
 		else if fps < 28.0 && s.scale > 0.6 { s.before = fps; s.scale -= 0.15; crate::web::scale(s.scale); }
 		else { s.before = 0.0; }
 	}
-	fn tap(&mut self, x: f32, y: f32) { if let Some(a) = self.menu.click(&self.hud, v2(x, y)) { self.act(a); } }
+	fn tap(&mut self, x: f32, y: f32) { let m = if self.exit.empty() { &mut self.menu } else { &mut self.exit }; if let Some(a) = m.click(&self.hud, v2(x, y)) { self.act(a); } }
 }
 
 /// Il programma è stato avviato con l'opzione debug: `debug`, `-debug`, `--debug` o `/debug`.
 fn debug() -> bool { !WEB && std::env::args().skip(1).any(|a| a.trim_start_matches(['-', '/']).eq_ignore_ascii_case("debug")) }
 
+/// Con l'opzione debug si può indicare il quadro da cui partire, con il numero scritto sullo schermo: `debug 5`.
+fn first_stage() -> Option<usize> { if !debug() { return None; } std::env::args().skip(1).find_map(|a| a.parse::<usize>().ok()).map(|n| n.saturating_sub(1)).filter(|n| (1..=EPILOGUE).contains(n)) }
+
 #[cfg(not(target_arch = "wasm32"))]
 fn script() -> Option<Script> {
 	let args: Vec<String> = std::env::args().skip(1).collect();
 	let i = args.iter().position(|a| a == "--prova")?;
-	Some(Script { t: 0.0, input: Input::default(), pace: None, steps: args.get(i + 1)?.split(';').filter_map(|s| { let (t, c) = s.trim().split_once(' ')?; Some((t.parse().ok()?, c.to_string())) }).collect() })
+	Some(Script { t: 0.0, input: Input::default(), pace: None, follow: None, steps: args.get(i + 1)?.split(';').filter_map(|s| { let (t, c) = s.trim().split_once(' ')?; Some((t.parse().ok()?, c.to_string())) }).collect() })
 }
 #[cfg(not(target_arch = "wasm32"))]
 impl App {
@@ -339,6 +401,14 @@ impl App {
 				"cambia" => s.input.switch = true,
 				"vai" => { let i = self.w.players[self.w.me.max(1) - 1].obj; self.w.set_pos(i, v2(n(1).unwrap(), n(2).unwrap())); }
 				"cifra" => { let k = DIGITS[n(1).unwrap() as usize][0]; self.controls.key(k, true); self.controls.key(k, false); }
+				"mappa" => { self.controls.key(KeyCode::M, true); self.controls.key(KeyCode::M, false); }
+				"esc" => self.key_down_event(KeyCode::Escape, KeyMods::default(), false),
+				"invio" => { self.key_down_event(KeyCode::Enter, KeyMods::default(), false); self.key_up_event(KeyCode::Enter, KeyMods::default()); }
+				"freccia" => { self.key_down_event(KeyCode::Down, KeyMods::default(), false); self.key_up_event(KeyCode::Down, KeyMods::default()); }
+				"nuova" => self.key_down_event(KeyCode::N, KeyMods::default(), false),
+				"quadro" => self.go(n(1).unwrap() as usize, n(2) != Some(0.0)),
+				"finestra" => miniquad::window::set_window_size(n(1).unwrap() as u32, n(2).unwrap() as u32),
+				"ora" => self.w.d.clock = n(1).unwrap() as f64,
 				"ricomincia" => self.key_down_event(KeyCode::R, KeyMods::default(), false),
 				"arma" => self.w.gui.add_weapon(n(1).unwrap() as i32),
 				// fa cadere da quell'altezza la cassa più vicina a x
@@ -352,7 +422,8 @@ impl App {
 				}
 				// da qui in poi ogni fotogramma dura uguale: le fotografie in sequenza vengono regolari
 				"passo" => s.pace = n(1),
-				"guarda" => { self.w.fixed_camera = true; self.w.cam = v2(n(1).unwrap(), n(2).unwrap()); if let Some(o) = n(3) { self.w.ortho = o; } }
+				"segui" => { let now = self.w.now; self.w.gui.fading("", 0.0, now); self.w.fixed_camera = true; s.follow = Some((format!("q:{}", a[1]), n(2).unwrap_or(5.5))); }
+				"guarda" => { s.follow = None; let now = self.w.now; self.w.gui.fading("", 0.0, now); self.w.fixed_camera = true; self.w.cam = v2(n(1).unwrap(), n(2).unwrap()); if let Some(o) = n(3) { self.w.ortho = o; } }
 				"tocca" => { let q = self.hud.place(crate::hud::TOP_LEFT, [n(1).unwrap(), n(2).unwrap(), 0.0, 0.0]); self.tap(q[0], q[1]); }
 				"dito" => self.controls.touch(1, Some(v2(n(1).unwrap(), n(2).unwrap())), true),
 				#[cfg(tv)]
@@ -360,7 +431,7 @@ impl App {
 				"scrivi" => self.menu.address = a[1].to_string(),
 				"stato" => {
 					let p = |k: usize| { let o = &self.w.o[self.w.players[k].obj]; format!("{:.2} {:.2} {}", o.pos.x, o.pos.y, o.spr.as_ref().unwrap().sheet) };
-					println!("stato {:.1} io {} John {} | Jack {} | punti {} {} | vivi {} | testo {:?}", s.t, self.w.me, p(0), p(1), self.w.gui.points, self.w.gui.points_jack, self.w.o.iter().filter(|o| o.alive).count(), self.w.gui.text);
+					println!("stato {:.1} io {} quadro {} {:?} John {} | Jack {} | punti {} {} | vivi {} | testo {:?}", s.t, self.w.me, self.w.d.n + 1, self.w.role, p(0), p(1), self.w.gui.points, self.w.gui.points_other, self.w.o.iter().filter(|o| o.alive).count(), self.w.gui.text);
 				}
 				"fine" => window::quit(),
 				_ => {}
@@ -383,7 +454,7 @@ impl EventHandler for App {
 		let (w, h) = window::screen_size();
 		self.hud.begin(w, h);
 		#[allow(unused_mut)]
-		let mut input = self.controls.read(self.w.me != 0, w, h);
+		let mut input = self.controls.read(self.w.me != 0 && self.exit.empty(), w, h);
 		#[cfg(not(target_arch = "wasm32"))]
 		let pics = self.run_script(dt as f64);
 		#[cfg(not(target_arch = "wasm32"))]
@@ -391,41 +462,63 @@ impl EventHandler for App {
 			let i = &mut s.input;
 			input = Input { left: input.left | i.left, right: input.right | i.right, up: input.up | i.up, down: input.down | i.down, jump: input.jump | i.jump, fire: input.fire | std::mem::take(&mut i.fire), switch: input.switch | std::mem::take(&mut i.switch), ..input };
 		}
+		if !self.menu.empty() { input.overview = false; }
+		if !self.exit.empty() { input = Input::default(); }
 		if self.controls.back_hit { self.back(); }
+		else if !self.exit.empty() {
+			let k = self.controls.pressed & 0xFF;
+			let p = self.controls.pad_pressed() | k & (LEFT | RIGHT | UP | DOWN) | if k & FIRE != 0 { JUMP } else { 0 };
+			let step = (p & (RIGHT | DOWN) != 0) as i32 - (p & (LEFT | UP) != 0) as i32;
+			if let Some(a) = self.exit.pad(step, p & (JUMP | START) != 0) { self.act(a); }
+		}
 		else if !self.menu.empty() {
 			// in partita c'è solo il pulsante per ricominciare, e A serve ancora a saltare; il telecomando ha solo OK
 			let p = self.controls.pad_pressed();
-			let p = if self.w.me == 0 || TV { p } else if p & START != 0 { self.act(Act::Restart); 0 } else { 0 };
+			let p = if self.w.d.dead {
+				// la scelta dopo la morte si fa anche con le frecce e Invio
+				let k = self.controls.pressed & 0xFF;
+				p | k & (LEFT | RIGHT | UP | DOWN) | if k & FIRE != 0 { JUMP } else { 0 }
+			} else if self.w.me == 0 || TV { p } else if p & START != 0 { self.act(Act::Restart); 0 } else { 0 };
 			let step = (p & (RIGHT | DOWN) != 0) as i32 - (p & (LEFT | UP) != 0) as i32;
 			if let Some(a) = self.menu.pad(step, p & (JUMP | START) != 0) { self.act(a); }
 		}
 		#[cfg(not(target_arch = "wasm32"))]
 		self.searching();
 		self.network();
-		self.w.update(dt, input);
+		self.w.aspect = w / h.max(1.0);
+		let paused = self.paused();
+		if !paused { self.w.update(dt, input); }
+		#[cfg(not(target_arch = "wasm32"))]
+		if let Some((name, o)) = self.script.as_ref().and_then(|s| s.follow.clone()) {
+			if let Some(i) = (0..self.w.o.len()).find(|&i| self.w.o[i].alive && self.w.o[i].spr.as_ref().is_some_and(|s| *s.sheet == *name)) { self.w.cam = self.w.draw_pos(i) + v2(0.0, o * 0.35); self.w.ortho = o; }
+		}
+		self.progress();
 		self.offer_restart();
 		let t = self.time();
 		match &mut self.session { Some(s) => s.flush(&mut self.w, t), None => self.w.out.clear() }
 		if self.asleep { self.w.sounds.clear(); } else { self.audio.update(&mut self.w); }
 
-		self.view.draw(&self.w, dt);
+		self.view.draw(&self.w, if paused { 0.0 } else { dt });
 		let front = self.w.me == 0 && !WEB && self.menu.first_page();
 		self.hud.game(&mut self.view.r, &self.w.gui, self.w.me, front);
-		if self.w.help { self.hud.cheats(&mut self.view.r, self.w.me); }
+		if self.w.me != 0 { self.hud.dream(&mut self.view.r, &self.w); }
+		if self.w.help { self.hud.cheats(&mut self.view.r, &self.w); }
 		#[cfg(not(target_arch = "wasm32"))]
 		self.corner_qr();
 		self.menu.draw(&mut self.hud, &mut self.view.r, t);
-		if self.w.me != 0 { self.controls.draw(&mut self.hud, &mut self.view.r); }
+		if self.w.me != 0 && self.exit.empty() { self.controls.draw(&mut self.hud, &mut self.view.r); }
+		let note = if self.w.me == 1 && self.session.as_ref().is_some_and(|s| s.ready) { "Jack will wake up too" } else { "Do you want to leave this weird dream?" };
+		self.exit.draw_over(&mut self.hud, &mut self.view.r, "Wake up?", note, t);
 		self.view.r.hud(&self.hud);
 		self.view.r.finish();
 		#[cfg(not(target_arch = "wasm32"))]
-		for p in pics { let (w, h, px) = self.view.r.grab(); save(&p, w, h, &px); println!("{p}: {} disegni, {:.1} ms", self.view.r.draws, dt * 1000.0); }
+		for p in pics { let (w, h, px) = self.view.r.grab(); save(&p, w, h, &px); println!("{p}: {} disegni, {} mila triangoli, {:.1} ms", self.view.r.draws, self.view.r.faces / 1000, dt * 1000.0); }
 		self.view.r.commit();
 		self.frames += 1;
 		if self.frames == 2 { crate::web::ready(); }
 		self.lighten(dt as f64);
 	}
-	fn mouse_motion_event(&mut self, x: f32, y: f32) { self.menu.pointer = Some(v2(x, y)); }
+	fn mouse_motion_event(&mut self, x: f32, y: f32) { self.menu.pointer = Some(v2(x, y)); self.exit.pointer = self.menu.pointer; }
 	fn mouse_button_down_event(&mut self, b: MouseButton, x: f32, y: f32) { if b == MouseButton::Left { self.tap(x, y); } }
 	fn touch_event(&mut self, phase: TouchPhase, id: u64, x: f32, y: f32) {
 		let on = matches!(phase, TouchPhase::Started | TouchPhase::Moved);
@@ -435,9 +528,12 @@ impl EventHandler for App {
 	fn char_event(&mut self, c: char, m: KeyMods, _: bool) { if !m.ctrl { self.menu.typed(c); } }
 	fn key_down_event(&mut self, k: KeyCode, m: KeyMods, repeat: bool) {
 		if !WEB && !repeat && (k == KeyCode::F11 || (k == KeyCode::Enter && m.alt)) { self.full = !self.full; window::set_fullscreen(self.full); return; }
+		if k == KeyCode::Escape { if !repeat { self.back(); } return; }
+		if !self.exit.empty() { if !repeat { self.controls.key(k, true); } return; }
 		if k == KeyCode::V && m.ctrl { if let Some(s) = window::clipboard_get() { self.menu.paste(&s); } }
 		if k == KeyCode::Backspace || (k == KeyCode::Enter && !repeat) { if let Some(a) = self.menu.edit(k == KeyCode::Backspace) { self.act(a); return; } }
 		if k == KeyCode::R && !repeat && self.w.ended && !self.menu.empty() { self.act(Act::Restart); return; }
+		if self.w.d.dead && !repeat && !self.menu.empty() { if k == KeyCode::R { self.act(Act::Here); return; } if k == KeyCode::N { self.act(Act::Restart); return; } }
 		if !repeat { self.controls.key(k, true); }
 	}
 	fn key_up_event(&mut self, k: KeyCode, _: KeyMods) { self.controls.key(k, false); }

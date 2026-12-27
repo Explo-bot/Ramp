@@ -22,9 +22,12 @@ opt-level = 3
 [profile.dev]
 opt-level = 1
 
+# le prove cercano da sole la strada in ogni quadro: con il codice veloce bastano pochi secondi
+[profile.test]
+opt-level = 3
+
 [profile.release]
 opt-level = 3
-lto = true
-codegen-units = 1
+# senza "lto": il gioco va uguale e si costruisce prima
 strip = true
 

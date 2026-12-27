@@ -55,6 +55,17 @@ pub enum Kind {
 	Alien { points: i32, hit: bool },
 	Arcade, Arrow, Baloon { start: V2, at: f64 }, Cube, End, Eyes(V2), Laser, Pig, Rc, Invaders, Ship,
 	Rock { top: f32 }, Grog, Gui,
+	// quadri dopo il primo (stage.rs)
+	Director, Watcher,
+	Mover { path: crate::stage::Path, home: V2, solid: bool },
+	Hurdle { path: crate::stage::Path, home: V2 },
+	Gate { need: i32, open: f64, words: &'static str },
+	Sign(usize),
+	Npc(&'static str),
+	Spring(f32, f64),
+	Panel(i32, &'static str),
+	Ride { home: V2, goal: V2, air: bool },
+	Cannon { moon: V2, land: V2 },
 }
 
 #[derive(Clone, Debug, Default)]
@@ -162,7 +173,7 @@ fn pair(s: &str) -> V2 { let l = list(s); v2(l[0], l[1]) }
 
 pub struct Library { pub ignored: Vec<(u8, u8)>, pub controllers: HashMap<String, Rc<Controller>>, pub scene: Vec<Obj>, pub prefabs: Vec<Obj> }
 
-pub fn load(level: &str, anim: &str) -> Library {
+pub fn load(level: &str, anim: &str) -> Rc<Library> {
 	let (ignored, controllers) = load_anim(anim);
 	let mut scene: Vec<Obj> = Vec::new();
 	let mut prefabs: Vec<Obj> = Vec::new();
@@ -245,7 +256,7 @@ pub fn load(level: &str, anim: &str) -> Library {
 	for (i, o) in scene.iter_mut().enumerate() { o.uid = i as u32 + 1; }
 	let mut id = 0;
 	for n in scene.iter_mut().filter_map(|o| o.net.as_mut()) { id += 1; n.id = id; }
-	Library { ignored, controllers, scene, prefabs }
+	Rc::new(Library { ignored, controllers, scene, prefabs })
 }
 
 fn load_anim(text: &str) -> (Vec<(u8, u8)>, HashMap<String, Rc<Controller>>) {

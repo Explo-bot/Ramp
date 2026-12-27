@@ -2,8 +2,9 @@
 //!
 //! Gamepad: levetta sinistra o croce, A salta, X spara, Y cambia arma (anche i grilletti destro e sinistro).
 //! Joystick semplici: leva, pulsante 1 salta, 2 spara, 3 cambia arma.
-//! Televisore: gamepad come sopra; telecomando: anello, OK o play salta, avanti veloce spara, indietro veloce o menu
-//! cambia arma. I tasti li traduce `MainActivity.java`.
+//! Televisore: gamepad come sopra; telecomando: anello, OK o play salta, avanti veloce spara, indietro veloce
+//! cambia arma, menu mostra tutto il quadro. I tasti li traduce `MainActivity.java`.
+//! M (Start sul gamepad, MAP sullo schermo a tocco) mostra tutto il quadro o torna al personaggio.
 //! Le cifre servono solo con l'opzione debug (`cheat` in player.rs).
 use crate::hud::*;
 use crate::math::*;
@@ -20,8 +21,9 @@ pub const JUMP: u32 = 16;
 pub const FIRE: u32 = 32;
 pub const SWITCH: u32 = 64;
 pub const START: u32 = 128;
-/// Solo televisore: tasto Indietro, e OK al centro dell'anello del telecomando.
+/// Uscita: Indietro sul telecomando, Select sul gamepad (dalla tastiera ci pensa Esc, in app.rs).
 pub const BACK: u32 = 256;
+/// Solo televisore: OK al centro dell'anello del telecomando.
 pub const OK: u32 = 512;
 /// Il pulsante B del gamepad: torna indietro, ma solo nei menu.
 pub const CANCEL: u32 = 1024;
@@ -78,6 +80,7 @@ mod pad {
 				on(p.is_pressed(Button::West) || p.is_pressed(Button::RightTrigger2), FIRE);
 				on(p.is_pressed(Button::North) || p.is_pressed(Button::LeftTrigger2), SWITCH);
 				on(p.is_pressed(Button::Start), START);
+				on(p.is_pressed(Button::Select), BACK);
 			}
 			m
 		}
@@ -105,7 +108,7 @@ impl Remote {
 /// Croce a sinistra, pulsanti a destra: posizioni dall'angolo in basso, misure del pannello.
 const PAD: V2 = v2(150.0, 140.0);
 const ARROWS: [(u32, V2, f32); 4] = [(LEFT, v2(-82.0, 0.0), 180.0), (RIGHT, v2(82.0, 0.0), 0.0), (UP, v2(0.0, 82.0), 90.0), (DOWN, v2(0.0, -82.0), 270.0)];
-const BUTTONS: [(u32, V2, f32, &str); 3] = [(JUMP, v2(110.0, 110.0), 140.0, "JUMP"), (FIRE, v2(255.0, 90.0), 110.0, "FIRE"), (SWITCH, v2(100.0, 250.0), 100.0, "SWITCH")];
+const BUTTONS: [(u32, V2, f32, &str); 4] = [(START, v2(60.0, 350.0), 72.0, "MAP"), (JUMP, v2(110.0, 110.0), 140.0, "JUMP"), (FIRE, v2(255.0, 90.0), 110.0, "FIRE"), (SWITCH, v2(100.0, 250.0), 100.0, "SWITCH")];
 
 /// Le cifre da 0 a 9, sopra le lettere e nel tastierino.
 pub const DIGITS: [[KeyCode; 2]; 10] = [
@@ -143,7 +146,7 @@ impl Controls {
 		let on = |k: KeyCode| self.keys.contains(&k) || hit.contains(&k);
 		let digit = hit.iter().find_map(|k| DIGITS.iter().position(|d| d.contains(k)));
 		let mut keys = 0;
-		for (k, b) in [(KeyCode::Left, LEFT), (KeyCode::Right, RIGHT), (KeyCode::Up, UP), (KeyCode::Down, DOWN), (KeyCode::Space, JUMP), (KeyCode::Enter, FIRE), (KeyCode::KpEnter, FIRE), (KeyCode::Tab, SWITCH)] { if on(k) { keys |= b; } }
+		for (k, b) in [(KeyCode::Left, LEFT), (KeyCode::Right, RIGHT), (KeyCode::Up, UP), (KeyCode::Down, DOWN), (KeyCode::Space, JUMP), (KeyCode::Enter, FIRE), (KeyCode::KpEnter, FIRE), (KeyCode::Tab, SWITCH), (KeyCode::M, START)] { if on(k) { keys |= b; } }
 		let tapped = std::mem::take(&mut self.tapped);
 		self.screen = if playing { self.touches.values().chain(&tapped).fold(0, |m, p| m | under(*p, w, h)) } else { 0 };
 		let pad = self.pad.read();
@@ -158,7 +161,7 @@ impl Controls {
 		let all = (now | now >> 8) & 0xFF;
 		let new = (self.pressed | self.pressed >> 8) & 0xFF;
 		let b = |m: u32| all & m != 0;
-		Input { left: b(LEFT), right: b(RIGHT), up: b(UP), down: b(DOWN), jump: b(JUMP), fire: new & FIRE != 0, switch: new & SWITCH != 0, overview: false, digit }
+		Input { left: b(LEFT), right: b(RIGHT), up: b(UP), down: b(DOWN), jump: b(JUMP), fire: new & FIRE != 0, switch: new & SWITCH != 0, overview: new & START != 0 && new & FIRE == 0, digit }
 	}
 	/// Disegna i comandi sullo schermo: solo sul telefono, o appena si tocca lo schermo.
 	pub fn draw(&self, h: &mut Hud, r: &mut Renderer) {
@@ -175,7 +178,7 @@ impl Controls {
 		for (b, p, size, name) in BUTTONS {
 			let q = h.place(BOTTOM_RIGHT, [-p.x - size / 2.0, -p.y - size / 2.0, size, size]);
 			h.image(disc, q, tint(b));
-			h.text(r, name, 24.0, [q[0] + q[2] / 2.0, q[1] + q[3] / 2.0], Align::Center, 0.5, WHITE);
+			h.text(r, name, if size < 80.0 { 19.0 } else { 24.0 }, [q[0] + q[2] / 2.0, q[1] + q[3] / 2.0], Align::Center, 0.5, WHITE);
 		}
 	}
 }

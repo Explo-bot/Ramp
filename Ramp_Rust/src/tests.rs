@@ -4,7 +4,7 @@ use crate::math::*;
 use crate::world::*;
 
 pub const FRAME: f32 = 1.0 / 60.0;
-pub fn library() -> Library { load(include_str!("../assets/level.txt"), include_str!("../assets/anim.txt")) }
+pub fn library() -> std::rc::Rc<Library> { load(include_str!("../assets/level.txt"), include_str!("../assets/anim.txt")) }
 pub fn run(w: &mut World, sec: f32, i: Input) {
 	for n in 0..(sec / FRAME).round() as i32 { w.update(FRAME, Input { fire: i.fire && n == 0, switch: i.switch && n == 0, ..i }); }
 }
@@ -397,23 +397,26 @@ use crate::session::{Note, Session};
 
 struct Side { w: World, s: Session, notes: Vec<String> }
 impl Side {
-	fn restart(&mut self) {
+	/// Come nel gioco: al quadro `n` da solo, o portando con sé l'altro.
+	fn go(&mut self, n: usize, follow: bool) {
 		let me = self.w.me;
 		let now = self.w.now; // qui è anche l'orologio della rete, che non riparte
-		self.w = World::new(&library(), 99);
+		self.w = self.w.fresh(n);
 		(self.w.now, self.w.fixed) = (now, now);
 		self.w.linked = true;
-		self.w.play(me);
-		if me == 1 { self.s.restart(); }
-		self.notes.push("ancora".into());
+		let wait = self.s.moved(n, follow);
+		self.w.play_as(me, if wait { Role::Client } else { Role::Server });
+		self.notes.push(format!("quadro {n}"));
 	}
 	fn step(&mut self, t: f64, i: Input) {
 		while let Some(n) = self.s.update(&mut self.w, t) {
 			match n {
-				Note::Joined if self.s.is_server() => { self.w.play(1); self.s.welcome(&mut self.w); self.notes.push("Jack".into()); }
-				Note::Joined => { self.w.play(2); self.notes.push("John".into()); }
+				Note::Joined if self.s.is_server() && !self.s.together => { self.w.play(1); self.s.welcome(&mut self.w); self.notes.push("Jack".into()); }
+				Note::Joined => { if self.w.me == 0 { self.w.play_as(if self.s.is_server() { 1 } else { 2 }, Role::Client); } self.notes.push(if self.s.is_server() { "accolto" } else { "John" }.into()); }
+				Note::Met => { self.s.welcome(&mut self.w); self.notes.push("insieme".into()); }
+				Note::Away(n) => self.notes.push(format!("via {n}")),
 				Note::Left(m) => self.notes.push(m),
-				Note::Restart => self.restart(),
+				Note::Follow(n) => self.go(n, false),
 			}
 		}
 		self.w.update(FRAME, i);
@@ -445,14 +448,14 @@ fn jack_comes_and_goes() {
 	let i = w.players[1].obj;
 	let at = w.o[i].pos;
 	let say = |w: &mut World, state: i32, at: V2| w.receive(i, Rpc::PlayerState { state, x: at.x, y: at.y, s: 1.0, v: 0.0 });
-	w.jack_joined();
+	w.other_joined();
 	say(&mut w, 0, at);
 	let mut last = 0.0;
 	for _ in 0..60 { w.update(FRAME, NO); let (on, a) = look(&w); assert!(on && a > last && a < 1.0); last = a; }
 	run(&mut w, 1.0, NO);
 	assert_eq!(look(&w), (true, 1.0));
 	// se ne va: resta un poco, poi svanisce
-	w.jack_left();
+	w.other_left(2.0);
 	run(&mut w, 1.5, NO);
 	assert_eq!(look(&w), (true, 1.0));
 	run(&mut w, 1.0, NO);
@@ -482,8 +485,327 @@ fn jack_comes_and_goes() {
 	assert!((w.o[i].pos - home).len() < 0.5);
 }
 
+/// Una prova alla volta usa la porta del gioco.
+static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// I quadri dei libri in due: passaggio insieme, varchi, minigiochi, chi arriva dopo, chi muore.
+#[test]
+fn books_for_two() {
+	let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+	let lib = library();
+	let mut john = Side { w: World::new(&lib, 1), s: Session::listen(crate::web::PAGES, 0.0).expect("porta occupata: c'è un altro Ramp aperto?"), notes: vec![] };
+	john.w.linked = true;
+	john.w.play(1);
+	let join = |t: f64, seed| Side { w: World::new(&lib, seed), s: Session::join("127.0.0.1", t).unwrap(), notes: vec![] };
+	let mut jack = join(john.w.now as f64, 2);
+	both(&mut john, &mut jack, 2.0, NO, NO);
+	assert_eq!(jack.notes, ["John"]);
+	john.w.gui.points = 700;
+	john.w.gui.add_weapon(1);
+	john.go(1, true);
+	both(&mut john, &mut jack, 2.5, NO, NO);
+	assert_eq!((john.w.d.n, jack.w.d.n, john.w.gui.points, john.w.gui.weapons.len()), (1, 1, 700, 0), "si passa insieme, a mani vuote e con i punti");
+	assert_eq!(ids(&john.w), ids(&jack.w));
+	let (o1, o2) = (john.w.players[0].obj, john.w.players[1].obj);
+	both(&mut john, &mut jack, 0.8, RIGHT, RIGHT);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	for o in [o1, o2] { assert!((john.w.o[o].pos - jack.w.o[o].pos).len() < 0.2); }
+	// la porticina è chiusa per tutti e due
+	let gate = |w: &World| w.o.iter().position(|o| matches!(o.kind, Kind::Gate { need, .. } if need == crate::stage::KEY)).unwrap();
+	let open = |w: &World| matches!(w.o[gate(w)].kind, Kind::Gate { open, .. } if open > 0.0);
+	assert!(!open(&john.w) && !open(&jack.w));
+	// Jack apre la porticina: si apre anche da John
+	let at = jack.w.o[gate(&jack.w)].pos;
+	jack.w.set_pos(o2, v2(at.x - 7.0, john.w.o[o1].pos.y));
+	jack.w.gui.add_weapon(crate::stage::KEY);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	both(&mut john, &mut jack, 1.0, NO, Input { fire: true, ..NO });
+	assert!(open(&john.w) && open(&jack.w), "varco aperto per tutti e due");
+	// John tocca una rosa, e cambia anche da Jack
+	let rose = john.w.o.iter().position(|o| matches!(o.kind, Kind::Panel(..))).unwrap();
+	let before = jack.w.d.vars;
+	let at = john.w.o[rose].pos;
+	let feet = jack.w.o[o2].pos.y;
+	john.w.set_pos(o1, v2(at.x, feet));
+	both(&mut john, &mut jack, 0.6, NO, NO);
+	both(&mut john, &mut jack, 0.2, Input { down: true, ..NO }, NO);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	assert!(jack.w.d.vars != before && jack.w.d.vars == john.w.d.vars, "{:?} {:?}", john.w.d.vars, jack.w.d.vars);
+	// Jack se ne va e ritorna: trova il quadro com'è adesso
+	drop(jack);
+	for _ in 0..60 { let t = john.w.now as f64; john.step(t, NO); std::thread::sleep(std::time::Duration::from_millis(3)); }
+	let mut jack = join(john.w.now as f64, 5);
+	both(&mut john, &mut jack, 2.5, NO, NO);
+	assert_eq!(jack.w.d.n, 1);
+	assert!(open(&jack.w) && jack.w.d.vars == john.w.d.vars, "chi arriva dopo trova i varchi aperti");
+	assert_eq!(ids(&john.w), ids(&jack.w));
+	// Jack muore: solo lui deve scegliere, e riparte dall'inizio del quadro
+	jack.w.gui.add_weapon(1);
+	jack.w.set_pos(o2, v2(110.0, -40.0) + crate::stage::ZERO);
+	both(&mut john, &mut jack, 3.0, NO, NO);
+	assert!(jack.w.d.dead && !john.w.d.dead, "Jack {} John {}", jack.w.d.dead, john.w.d.dead);
+	jack.w.respawn();
+	both(&mut john, &mut jack, 1.0, NO, NO);
+	assert!(!jack.w.d.dead && jack.w.gui.weapons.is_empty() && (jack.w.o[o2].pos - jack.w.d.begin).len() < 3.0);
+	assert!(open(&john.w), "il quadro di John continua");
+	// tutti i quadri nascono uguali dalle due parti
+	for n in 2..=crate::stage::EPILOGUE {
+		john.go(n, true);
+		both(&mut john, &mut jack, 1.0, NO, NO);
+		assert_eq!((john.w.d.n, jack.w.d.n), (n, n));
+		assert_eq!(ids(&john.w), ids(&jack.w), "quadro {n}");
+		assert_eq!(john.w.d.vars, jack.w.d.vars, "quadro {n}");
+		if n == 2 {
+			// Jack passa la porta: il quadro finisce per tutti e due
+			let door = jack.w.o.iter().position(|o| matches!(o.kind, Kind::End)).unwrap();
+			let p = jack.w.o[door].pos;
+			jack.w.set_pos(o2, p);
+			both(&mut john, &mut jack, 0.6, NO, NO);
+			assert!(john.w.ended && jack.w.ended);
+		}
+	}
+	// finita la storia ognuno ricomincia quando vuole, e si ritrovano nel primo quadro
+	jack.go(0, false);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	assert_eq!((john.w.d.n, jack.w.d.n, jack.s.together), (crate::stage::EPILOGUE, 0, false));
+	john.go(0, false);
+	both(&mut john, &mut jack, 1.5, NO, NO);
+	assert_eq!((john.w.d.n, jack.w.d.n, john.w.gui.points, john.s.together, jack.s.together), (0, 0, 0, true, true));
+}
+
+/// Chi muore e ricomincia dal primo quadro ci va da solo: l'altro resta dov'era, e quando si ritrovano giocano di nuovo insieme.
+#[test]
+fn each_in_their_own_level() {
+	let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+	let lib = library();
+	let mut john = Side { w: World::new(&lib, 1), s: Session::listen(crate::web::PAGES, 0.0).expect("porta occupata: c'è un altro Ramp aperto?"), notes: vec![] };
+	john.w.linked = true;
+	john.w.play(1);
+	let mut jack = Side { w: World::new(&lib, 2), s: Session::join("127.0.0.1", john.w.now).unwrap(), notes: vec![] };
+	both(&mut john, &mut jack, 1.0, NO, NO);
+	john.go(1, true);
+	both(&mut john, &mut jack, 2.5, NO, NO);
+	let (o1, o2) = (john.w.players[0].obj, john.w.players[1].obj);
+	let seen = |s: &Side, k: usize| s.w.o[s.w.players[k].obj].active;
+	let near = |a: &Side, b: &Side| { for k in 0..2 { let o = a.w.players[k].obj; assert!((a.w.o[o].pos - b.w.o[b.w.players[k].obj].pos).len() < 0.2, "giocatore {k}: {:?} {:?}", a.w.o[o].pos, b.w.o[o].pos); } assert_eq!(ids(&a.w), ids(&b.w)); };
+	assert!(seen(&john, 1) && seen(&jack, 0));
+	let gate = |w: &World| w.o.iter().position(|o| matches!(o.kind, Kind::Gate { need, .. } if need == crate::stage::KEY)).unwrap();
+	let open = |w: &World| matches!(w.o[gate(w)].kind, Kind::Gate { open, .. } if open > 0.0);
+	let unlock = |s: &mut Side, me: usize| { let at = s.w.o[gate(&s.w)].pos; let o = s.w.players[me].obj; let y = s.w.o[o].pos.y; s.w.set_pos(o, v2(at.x - 7.0, y)); s.w.gui.add_weapon(crate::stage::KEY); };
+
+	// 1. Jack muore e riparte dal primo: John non si sposta, e il suo quadro è quello di prima
+	unlock(&mut john, 0);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	both(&mut john, &mut jack, 0.5, Input { fire: true, ..NO }, NO);
+	assert!(open(&john.w) && open(&jack.w));
+	john.w.gui.points = 300;
+	let place = john.w.o[o1].pos;
+	jack.go(0, false);
+	both(&mut john, &mut jack, 3.0, NO, NO);
+	assert_eq!((john.w.d.n, jack.w.d.n, john.w.role, jack.w.role), (1, 0, Role::Server, Role::Server));
+	assert!((john.w.o[o1].pos - place).len() < 0.2 && open(&john.w) && john.w.gui.points == 300, "John resta dov'era");
+	assert!(!seen(&john, 1) && !seen(&jack, 0), "nessuno vede l'altro");
+	assert_eq!(john.notes.last().unwrap(), "via 0");
+	// ognuno gioca per conto suo: quello che si tocca di qua non c'entra con quello di là
+	let d = jack.w.o.iter().position(|o| o.alive && matches!(o.kind, Kind::Diamond { .. })).unwrap();
+	let p = jack.w.o[jack.w.players[1].obj].pos;
+	jack.w.set_pos(d, p);
+	let alive = john.w.o.iter().filter(|o| o.alive).count();
+	let start = jack.w.o[jack.w.players[1].obj].pos;
+	both(&mut john, &mut jack, 1.0, NO, RIGHT);
+	assert!((jack.w.o[jack.w.players[1].obj].pos - start).len() > 5.0 && jack.w.gui.points > 0, "Jack gioca da solo nel primo quadro");
+	assert_eq!((john.w.o.iter().filter(|o| o.alive).count(), john.w.gui.points_other), (alive, jack.w.gui.points), "a John arrivano solo i punti");
+	// il primo quadro di Jack è vivo: il robot cammina e le casse scendono
+	let rob = jack.w.o[jack.w.i_rob].pos;
+	both(&mut john, &mut jack, 4.0, NO, NO);
+	assert!((jack.w.o[jack.w.i_rob].pos - rob).len() > 1.0);
+
+	// 2. Jack ripassa la porta da solo e ritrova John, con i varchi come li ha lasciati
+	let door = jack.w.o.iter().position(|o| matches!(o.kind, Kind::End)).unwrap();
+	let p = jack.w.o[door].pos;
+	jack.w.set_pos(jack.w.players[1].obj, p);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	assert!(jack.w.ended && !john.w.ended && !jack.w.gui.text.contains("winner"), "{}", jack.w.gui.text);
+	jack.go(1, true);
+	assert_eq!(jack.w.role, Role::Client, "aspetta John, che c'è già");
+	both(&mut john, &mut jack, 2.5, NO, NO);
+	assert!(john.s.together && jack.s.together && open(&jack.w) && seen(&john, 1) && seen(&jack, 0));
+	near(&john, &jack);
+
+	// 3. ora tocca a John morire: Jack prende il comando e resta nel secondo quadro
+	let place = jack.w.o[o2].pos;
+	john.go(0, false);
+	both(&mut john, &mut jack, 3.0, NO, NO);
+	assert_eq!((john.w.d.n, jack.w.d.n, john.w.role, jack.w.role), (0, 1, Role::Server, Role::Server));
+	assert!((jack.w.o[o2].pos - place).len() < 0.2 && open(&jack.w) && !seen(&jack, 0) && !seen(&john, 1));
+	// il quadro va avanti anche senza chi lo comandava: le casse continuano a scendere, i minigiochi rispondono
+	let state = |w: &World, i: usize| { let Kind::Acme { parked, landed, .. } = w.o[i].kind else { panic!() }; (parked, landed) };
+	let c = (0..jack.w.o.len()).find(|&i| matches!(jack.w.o[i].kind, Kind::Acme { landed: true, .. })).expect("le casse già a terra restano a terra");
+	let (at, back) = (jack.w.o[c].pos, jack.w.o[o2].pos);
+	jack.w.set_pos(o2, at - v2(0.0, 2.2)); // la scatola sta sotto il paracadute
+	both(&mut john, &mut jack, 0.2, NO, NO);
+	jack.w.set_pos(o2, back);
+	assert_eq!((state(&jack.w, c), jack.w.gui.weapons.len()), ((true, false), 1), "Jack prende la cassa");
+	let mut fell = false;
+	for _ in 0..30 { both(&mut john, &mut jack, 0.5, NO, NO); fell |= state(&jack.w, c) == (false, false); if state(&jack.w, c).1 { break; } }
+	assert!(fell && state(&jack.w, c).1, "la cassa torna giù");
+	jack.w.gui.weapons.clear();
+	let rose = jack.w.o.iter().position(|o| matches!(o.kind, Kind::Panel(..))).unwrap();
+	let (before, y) = (jack.w.d.vars, jack.w.o[o2].pos.y);
+	let at = jack.w.o[rose].pos;
+	jack.w.set_pos(o2, v2(at.x, y));
+	both(&mut john, &mut jack, 0.6, NO, NO);
+	both(&mut john, &mut jack, 0.2, NO, Input { down: true, ..NO });
+	both(&mut john, &mut jack, 0.3, NO, NO);
+	assert!(jack.w.d.vars != before);
+	// Jack lancia una roccia, poi John lo raggiunge: è Jack ad accoglierlo
+	john.go(1, true);
+	assert_eq!(john.w.role, Role::Client);
+	both(&mut john, &mut jack, 2.5, NO, NO);
+	assert!(john.s.together && jack.s.together && open(&john.w) && john.w.d.vars == jack.w.d.vars && seen(&john, 1) && seen(&jack, 0));
+	assert_eq!((john.w.role, jack.w.role), (Role::Client, Role::Server));
+	both(&mut john, &mut jack, 0.4, RIGHT, LEFT);
+	both(&mut john, &mut jack, 0.5, NO, NO);
+	near(&john, &jack);
+
+	// 4. chi comanda passa la porta e porta con sé l'altro; poi si scollega Jack, e John riprende il comando
+	jack.go(3, true);
+	both(&mut john, &mut jack, 2.0, NO, NO);
+	assert_eq!((john.w.d.n, jack.w.d.n, john.s.together, john.w.role), (3, 3, true, Role::Client));
+	near(&john, &jack);
+	jack.go(0, false);
+	both(&mut john, &mut jack, 1.0, NO, NO);
+	john.go(0, false);
+	both(&mut john, &mut jack, 2.0, NO, NO);
+	assert_eq!((john.w.d.n, john.w.role, jack.w.role, john.s.together), (0, Role::Client, Role::Server, true));
+	let cubes = |w: &World| w.cubes.iter().map(|c| w.o[c.obj].pos).collect::<Vec<_>>();
+	assert_eq!(cubes(&john.w), cubes(&jack.w));
+	near(&john, &jack);
+	let (rob, colors) = (john.w.o[john.w.i_rob].pos, jack.w.cubes_colors());
+	drop(jack);
+	for _ in 0..240 { let t = john.w.now; john.step(t, NO); std::thread::sleep(std::time::Duration::from_millis(2)); }
+	assert_eq!((john.notes.last().unwrap().as_str(), john.w.role), ("Jack left the game", Role::Server));
+	assert!((john.w.o[john.w.i_rob].pos - rob).len() > 1.0, "il robot continua");
+	assert_eq!(john.w.cubes_colors(), colors, "i cubi sono dove li ha lasciati Jack");
+	let before = cubes(&john.w);
+	john.w.cube_move(3);
+	assert!(cubes(&john.w) != before);
+	// e può tornare chiunque
+	let mut jack = Side { w: World::new(&lib, 6), s: Session::join("127.0.0.1", john.w.now).unwrap(), notes: vec![] };
+	both(&mut john, &mut jack, 2.0, NO, NO);
+	assert!(john.s.together && seen(&john, 1));
+	assert_eq!(cubes(&john.w), cubes(&jack.w));
+	near(&john, &jack);
+}
+
+/// Le forme senza i disegni: bastano per misurare i modelli dei quadri dopo il primo.
+fn shapes() -> crate::model::Shapes { crate::model::Shapes::new(Default::default(), include_str!("../assets/sprites.txt")) }
+/// Chi incrocia John e Jack passa tutto intero dietro di loro, denti e ali compresi, qualunque movimento faccia.
+#[test]
+fn nobody_steps_into_the_lane() {
+	for n in 1..=10 {
+		let mut w = World::new(&library(), 3).fresh(n);
+		w.play(1);
+		let (mut sh, mut f) = (shapes(), crate::factory::Factory::default());
+		let list: Vec<usize> = (0..w.o.len()).filter(|&i| w.o[i].spr.is_some() && match w.o[i].kind { Kind::Npc(_) | Kind::Gate { .. } | Kind::Panel(..) | Kind::Watcher | Kind::Hurdle { .. } | Kind::Mover { solid: false, .. } => true, Kind::Still => w.o[i].tag == Tag::Enemy && w.o[i].z == 0.0, _ => false }).collect();
+		let mut models: Vec<_> = list.iter().map(|&i| f.create(&w, i, &mut sh)).collect();
+		for t in 0..40 {
+			let dt = 0.11;
+			w.update(dt, NO);
+			for (m, &i) in models.iter_mut().zip(&list) {
+				m.update(&w, i, &mut sh, dt, t as f32 * dt);
+				if !m.on || t % 5 != 0 { continue; }
+				let z = m.nodes.iter().filter(|q| q.seen).filter_map(|q| q.mesh.map(|k| (q, k))).flat_map(|(q, k)| sh.list[k].verts.iter().map(|v| q.world.point(v.pos).z)).fold(f32::MAX, f32::min);
+				assert!(z > 1.5, "quadro {}: {} arriva a {z:.2}", n + 1, m.sheet);
+			}
+		}
+	}
+}
+
+/// I piedi non scivolano: mentre un piede poggia resta fermo sul terreno, per John, per il robot e per tutti quelli che camminano.
+#[test]
+fn feet_do_not_slip() {
+	let mut seen = 0;
+	for n in 0..=10 {
+		let mut w = World::new(&library(), 3).fresh(n);
+		w.play(1);
+		let (mut sh, mut f) = (shapes(), crate::factory::Factory::default());
+		let me = w.players[0].obj;
+		let list: Vec<usize> = (0..w.o.len()).filter(|&i| w.o[i].spr.is_some() && (i == me || (n > 0 && matches!(w.o[i].kind, Kind::Mover { .. } | Kind::Hurdle { .. })))).collect();
+		let mut models: Vec<_> = list.iter().map(|&i| f.create(&w, i, &mut sh)).collect();
+		let mut last: Vec<Vec<Option<V3>>> = vec![vec![None; 4]; list.len()];
+		let (mut slip, mut road) = (vec![0.0f32; list.len()], vec![0.0f32; list.len()]);
+		let dt = 1.0 / 60.0;
+		for t in 0..360 {
+			w.update(dt, Input { right: t > 60 && t < 130, left: t > 160 && t < 220, ..NO });
+			for (q, &i) in list.iter().enumerate() {
+				let at = w.draw_pos(i).x;
+				let m = &mut models[q];
+				m.update(&w, i, &mut sh, dt, t as f32 * dt);
+				let soles = match &m.tick { crate::model::Tick::Body(b) if w.o[i].spr.as_ref().unwrap().sheet.starts_with("Walking") && (t > 90 && t < 130 || t > 190 && t < 220) => b.soles().to_vec(), crate::model::Tick::Toy(y) => y.soles(), _ => vec![] };
+				for k in 0..4 {
+					let x = soles.get(k).filter(|s| s.1).map(|s| m.nodes[s.0].world.point(V3::ZERO));
+					if let (Some(a), Some(b)) = (last[q][k], x) { let d = a - b; slip[q] += v2(d.x, d.z).len(); road[q] += 1.0; }
+					last[q][k] = x;
+				}
+				let _ = at;
+			}
+		}
+		for (q, &i) in list.iter().enumerate() {
+			if road[q] < 20.0 { continue; }
+			seen += 1;
+			let v = slip[q] / road[q] / dt; // unità al secondo
+			println!("quadro {} {}: scivola di {v:.2} u/s", n + 1, w.o[i].spr.as_ref().unwrap().sheet);
+			assert!(v < 1.0, "quadro {}: {} scivola di {v:.2} u/s", n + 1, w.o[i].spr.as_ref().unwrap().sheet);
+		}
+	}
+	assert!(seen > 25, "misurati solo {seen}");
+}
+
+/// Nemo cade sul letto: né la testa né altro passano attraverso la spalliera, la pediera o il materasso.
+#[test]
+fn nemo_misses_the_headboard() {
+	let mut w = World::new(&library(), 3).fresh(crate::stage::EPILOGUE);
+	w.play(1);
+	let (mut sh, mut f) = (shapes(), crate::factory::Factory::default());
+	let i = w.o.iter().position(|o| o.spr.as_ref().is_some_and(|s| s.sheet.ends_with("nemo"))).unwrap();
+	let mut m = f.create(&w, i, &mut sh);
+	let (mut left, mut right, mut low) = (f32::MAX, f32::MIN, f32::MAX);
+	for step in 0..600 {
+		w.d.clock = 5.0 + step as f64 * 0.01;
+		m.update(&w, i, &mut sh, 0.01, step as f32 * 0.01);
+		for q in m.nodes.iter().filter(|q| q.seen) { let Some(k) = q.mesh else { continue }; for v in &sh.list[k].verts {
+			let p = q.world.point(v.pos);
+			if p.z > 0.0 { low = low.min(p.y); if p.y < 13.0 { left = left.min(p.x); right = right.max(p.x); } }
+		} }
+	}
+	println!("sinistra {left:.2} destra {right:.2} basso {low:.2}");
+	assert!(left > crate::sets::HEADBOARD + 0.5, "la testa arriva a {left:.2}");
+	assert!(right < 9.0 && low > 3.6, "destra {right:.2} basso {low:.2}");
+}
+
+/// Il tasto M: tutto il quadro in vista, e poi di nuovo il personaggio.
+#[test]
+fn whole_level_in_view() {
+	for n in 0..=10 {
+		let mut w = World::new(&library(), 3).fresh(n);
+		w.aspect = 16.0 / 9.0;
+		w.play(1);
+		run(&mut w, 2.0, NO);
+		let near = w.ortho;
+		run(&mut w, 0.02, Input { overview: true, ..NO });
+		run(&mut w, 2.5, NO);
+		assert!(w.map && w.ortho > near * 3.0, "quadro {n}: {} e poi {}", near, w.ortho);
+		for o in w.o.iter().filter(|o| o.alive && matches!(o.kind, Kind::End | Kind::Player(0))) { assert!((o.pos.x - w.cam.x).abs() < w.ortho * w.aspect, "quadro {n}: fuori vista"); }
+		run(&mut w, 0.02, Input { overview: true, ..NO });
+		run(&mut w, 2.5, NO);
+		assert!(!w.map && (w.ortho - near).abs() < 0.5);
+	}
+}
+
 #[test]
 fn two_players() {
+	let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
 	let lib = library();
 	let mut john = Side { w: World::new(&lib, 1), s: Session::listen(crate::web::PAGES, 0.0).expect("porta occupata: c'è un altro Ramp aperto?"), notes: vec![] };
 	john.w.linked = true;
@@ -529,7 +851,8 @@ fn two_players() {
 	john.w.set_pos(d, p);
 	jack.w.set_pos(d, p);
 	both(&mut john, &mut jack, 6.0, NO, NO);
-	println!("punti di John {} e Jack {}", john.w.gui.points, john.w.gui.points_jack);
+	println!("punti di John {} e Jack {}", john.w.gui.points, john.w.gui.points_other);
+	assert_eq!(john.w.gui.points_other, jack.w.gui.points);
 	assert!(!john.w.o[d].alive && !jack.w.o[d].alive);
 
 	// le armi di Jack arrivano a John: la prima roccia gli cade addosso e lui la raccoglie, la seconda finisce a terra
@@ -554,19 +877,16 @@ fn two_players() {
 	for _ in 0..60 { both(&mut john, &mut jack, FRAME, NO, NO); let t = john.w.now as f64; third.step(t, NO); }
 	assert_eq!(third.notes, ["Can't join the game"]);
 
-	// a livello finito Jack chiede di ricominciare: partita nuova per tutti e due, con lo stesso collegamento
-	jack.s.restart();
-	both(&mut john, &mut jack, 0.5, NO, NO);
-	assert_eq!(jack.notes, ["John"], "a metà partita la richiesta non vale");
+	// Jack passa la porta: il livello finisce per tutti e due; poi una partita nuova con lo stesso collegamento
 	let door = jack.w.o.iter().position(|o| matches!(o.kind, Kind::End)).unwrap();
 	let p = jack.w.o[door].pos;
 	jack.w.set_pos(o2, p);
 	both(&mut john, &mut jack, 0.5, NO, NO);
 	assert!(john.w.ended && jack.w.ended && john.w.gui.text.contains("Jack finished the level"), "{}", john.w.gui.text);
-	jack.s.restart();
+	john.go(0, true);
 	both(&mut john, &mut jack, 2.0, NO, NO);
-	assert_eq!(jack.notes, ["John", "ancora", "John"]);
-	assert_eq!(john.notes, ["Jack", "ancora", "Jack"]);
+	assert_eq!(jack.notes, ["John", "quadro 0", "John"]);
+	assert_eq!(john.notes, ["Jack", "quadro 0", "insieme"]);
 	assert!(!john.w.ended && !jack.w.ended && john.w.gui.text.is_empty() && john.w.gui.points == 0 && jack.w.gui.points == 0);
 	assert!(john.w.o[d].alive && jack.w.o[d].alive, "il diamante preso è tornato");
 	assert_eq!(ids(&john.w), ids(&jack.w));
@@ -574,10 +894,10 @@ fn two_players() {
 	assert!(john.w.players[1].shown == 1.0 && (john.w.o[o2].pos - jack.w.o[o2].pos).len() < 0.1 && jack.w.o[o2].pos.y < 0.0);
 	// ricomincia John
 	john.w.ended = true;
-	john.restart();
+	john.go(0, true);
 	both(&mut john, &mut jack, 2.0, NO, RIGHT);
 	both(&mut john, &mut jack, 0.5, NO, NO);
-	assert_eq!(jack.notes[3..], ["ancora", "John"]);
+	assert_eq!(jack.notes[3..], ["quadro 0", "John"]);
 	assert!(john.w.o[o2].pos.x > -5.0 && (john.w.o[o2].pos - jack.w.o[o2].pos).len() < 0.1, "si muove anche nella partita nuova");
 
 	// Jack se ne va e poi torna

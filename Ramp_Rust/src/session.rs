@@ -1,8 +1,12 @@
-//! Partita in due. John ospita e comanda il mondo di gioco, Jack si collega. Gli eventi arrivano tutti e in
-//! ordine; delle posizioni conta solo l'ultima. Jack può entrare anche a partita iniziata: John gli manda la
-//! situazione corrente.
+//! Partita in due. John ospita il collegamento, Jack si collega. Gli eventi arrivano tutti e in ordine; delle
+//! posizioni conta solo l'ultima.
+//!
+//! I due possono trovarsi in quadri diversi: chi muore e ricomincia dal primo ci va da solo, l'altro resta dov'è.
+//! Ogni quadro è comandato da chi ci sta: chi è arrivato per primo. Quando l'altro lo raggiunge riceve la situazione
+//! corrente e i due giocano insieme; quando chi comanda se ne va, chi resta prende il comando.
 use crate::net::*;
 use crate::math::*;
+use crate::stage::EPILOGUE;
 use crate::world::*;
 
 const HELLO: u8 = 0;
@@ -13,15 +17,28 @@ const SPAWN: u8 = 4;
 const RPC: u8 = 5;
 const STATE: u8 = 6;
 const PING: u8 = 7;
-/// Da Jack: vuole ricominciare. Da John: si ricomincia.
-const RESTART: u8 = 8;
+/// Sono in un altro quadro: quale, la quante-sima volta che cambio, e se lì aspetto di essere accolto.
+const WHERE: u8 = 8;
+/// Porta attraversata: si passa insieme a questo quadro.
+const FOLLOW: u8 = 9;
+const POINTS: u8 = 10;
 /// Da cambiare insieme ai messaggi o al livello: due giochi diversi non si capirebbero.
-const PROTOCOL: u32 = 0x5241_0003;
+const PROTOCOL: u32 = 0x5241_0005;
 const SEND_EVERY: f64 = 1.0 / 30.0;
 const REFRESH_EVERY: f64 = 1.0; // ogni tanto si rimanda tutto
 const TIMEOUT: f64 = 8.0;
 
-pub enum Note { Joined, Left(String), Restart }
+pub enum Note {
+	/// collegamento fatto: a John dice che è arrivato Jack, a chi raggiunge l'altro che è stato accolto
+	Joined,
+	Left(String),
+	/// l'altro ha attraversato la porta con me: si va a quel quadro
+	Follow(usize),
+	/// l'altro è andato in un altro quadro
+	Away(usize),
+	/// l'altro mi ha raggiunto: va accolto
+	Met,
+}
 
 type Key = (u32, u8);
 pub struct Session {
@@ -30,6 +47,14 @@ pub struct Session {
 	#[cfg(not(target_arch = "wasm32"))]
 	pub host: Option<Host>,
 	pub ready: bool,
+	/// siamo nello stesso quadro
+	pub together: bool,
+	/// il quadro dell'altro, se si sa
+	other: Option<usize>,
+	/// quante volte ho cambiato quadro io, e quante l'altro: un benvenuto per un quadro già lasciato non vale
+	moves: u32,
+	theirs: u32,
+	told: Option<i32>,
 	visits: u32,
 	buffered: Vec<(Key, Vec<u8>)>,
 	pending: Vec<(Key, Vec<u8>)>,
@@ -74,7 +99,10 @@ fn write_rpc(id: u32, r: &Rpc) -> (u8, Vec<u8>) {
 		Rpc::CubeDestroy => (12, vec![], vec![]),
 		Rpc::EndServer(a) => (13, vec![a], vec![]),
 		Rpc::End(a, b, c) => (14, vec![a, b, c], vec![]),
-		Rpc::Points(a) => (15, vec![a], vec![]),
+		Rpc::Open => (16, vec![], vec![]),
+		Rpc::Vars(v) => (17, v.to_vec(), vec![]),
+		Rpc::Act(a) => (18, vec![a], vec![]),
+		Rpc::Clock(t) => (19, vec![], vec![t]),
 	};
 	let mut p = Pack::new(RPC).u32(id).u8(kind);
 	for i in ints { p = p.u32(i as u32); }
@@ -98,20 +126,23 @@ fn read_rpc(kind: u8, r: &mut Read) -> Option<Rpc> {
 		12 => Rpc::CubeDestroy,
 		13 => Rpc::EndServer(r.i32()?),
 		14 => Rpc::End(r.i32()?, r.i32()?, r.i32()?),
-		15 => Rpc::Points(r.i32()?),
+		16 => Rpc::Open,
+		17 => { let mut v = [0; 6]; for x in &mut v { *x = r.i32()?; } Rpc::Vars(v) }
+		18 => Rpc::Act(r.i32()?),
+		19 => Rpc::Clock(r.f32()?),
 		_ => return None,
 	})
 }
 /// Conta solo l'ultimo: lo stato di un giocatore o del robot.
 fn latest(kind: u8) -> bool { kind == 1 || kind == 3 }
 /// Va ripetuto a chi entra dopo.
-fn kept(kind: u8) -> bool { matches!(kind, 5 | 6 | 7 | 12 | 14) }
+fn kept(kind: u8) -> bool { matches!(kind, 5 | 6 | 7 | 12 | 14 | 16 | 17 | 19) }
 
 fn put(list: &mut Vec<(Key, Vec<u8>)>, key: Key, m: Vec<u8>) { match list.iter_mut().find(|e| e.0 == key) { Some(e) => e.1 = m, None => list.push((key, m)) } }
 
 impl Session {
 	fn new(server: bool, link: Option<Link>, now: f64) -> Session {
-		Session { server, link, #[cfg(not(target_arch = "wasm32"))] host: None, ready: false, visits: 0, buffered: vec![], pending: vec![], events: vec![], inbox: Default::default(), next_send: 0.0, next_refresh: 0.0, heard: now }
+		Session { server, link, #[cfg(not(target_arch = "wasm32"))] host: None, ready: false, together: false, other: None, moves: 0, theirs: 0, told: None, visits: 0, buffered: vec![], pending: vec![], events: vec![], inbox: Default::default(), next_send: 0.0, next_refresh: 0.0, heard: now }
 	}
 	/// Aspetta Jack.
 	#[cfg(not(target_arch = "wasm32"))]
@@ -120,33 +151,40 @@ impl Session {
 	pub fn join(address: &str, now: f64) -> Option<Session> { Link::connect(address).map(|l| Session::new(false, Some(l), now)) }
 
 	pub fn is_server(&self) -> bool { self.server }
-	/// Una partita nuova con lo stesso collegamento. Jack può solo chiederla; quando John la comincia, Jack azzera il suo
-	/// mondo e si ripresenta: fino ad allora i suoi messaggi, che parlano della partita vecchia, non contano.
-	pub fn restart(&mut self) {
-		if self.server {
-			self.buffered.clear();
-			self.pending.clear();
-			self.events.clear();
+	/// Il mondo di questo computer è nuovo: quello che era successo nel vecchio non interessa più a chi arriva.
+	pub fn renewed(&mut self) { self.buffered.clear(); self.pending.clear(); }
+	/// Comincio un altro quadro: da solo, oppure (`follow`) portando con me chi era nel mio. Restituisce vero se l'altro è già lì:
+	/// in quel caso comanda lui e aspetto che mi accolga.
+	pub fn moved(&mut self, quadro: usize, follow: bool) -> bool {
+		self.renewed();
+		self.moves += 1;
+		if !self.ready { return false; }
+		if std::mem::replace(&mut self.together, false) && follow {
+			self.events.push(Pack::new(FOLLOW).u8(quadro as u8).0);
+			self.other = None;
+			return false;
 		}
-		if !self.ready { return; }
-		self.events.push(Pack::new(RESTART).0);
-		if self.server { self.ready = false; }
+		let wait = self.other == Some(quadro) && quadro != EPILOGUE;
+		self.events.push(Pack::new(WHERE).u8(quadro as u8).u32(self.moves).u8(wait as u8).0);
+		wait
+	}
+	/// L'altro non è più nel mio quadro: quello che aveva lanciato resta in gioco e passa a me.
+	fn parted(&mut self, w: &mut World, linger: f64) {
+		if std::mem::replace(&mut self.together, false) { w.other_left(linger); w.take_charge(); }
+		else if w.is_client() && w.me != 0 { w.take_charge(); } // aspettavo che mi accogliesse
+		self.pending.clear();
 	}
 	fn lost(&mut self, w: &mut World) -> Option<Note> {
 		let was = std::mem::replace(&mut self.ready, false);
+		w.away = false;
 		self.link = None;
 		self.inbox.clear();
 		self.events.clear();
 		self.pending.clear();
 		if !self.server { return Some(Note::Left(if was { "John left the game" } else { "Can't join the game" }.into())); }
 		if !was { return None; }
-		w.jack_left();
-		// quello che Jack aveva lanciato resta in gioco e passa a John
-		for i in 0..w.o.len() {
-			let Some(n) = w.o[i].net.as_mut().filter(|n| n.spawned && !n.mine) else { continue };
-			n.mine = true;
-			if n.sync { w.set_kinematic(i, false); }
-		}
+		self.parted(w, 2.0);
+		self.other = None;
 		Some(Note::Left("Jack left the game".into()))
 	}
 
@@ -185,46 +223,67 @@ impl Session {
 		match kind {
 			HELLO if self.server && !self.ready => {
 				if r.u32()? != PROTOCOL { self.events.push(Pack::new(REFUSED).0); return None; } // sarà Jack a scollegarsi
+				self.theirs = 0;
+				self.told = None;
 				return Some(Note::Joined);
 			}
-			WELCOME if !self.server => {
-				w.next_net = 0x8000_0000 | r.u32()? << 20;
+			WELCOME if !self.together => {
+				let (visit, quadro, moves) = (r.u32()?, r.u8()? as usize, r.u32()?);
+				if quadro > EPILOGUE || moves != self.moves { return None; }
+				// arrivati insieme senza saperlo: vale il quadro di chi accoglie
+				if w.d.n != quadro || w.is_server() { *w = w.fresh(quadro); }
+				self.renewed();
+				w.next_net = 0x8000_0000 | (visit & 0x7FF) << 20;
 				w.linked = true;
-				self.ready = true;
+				(self.ready, self.together, self.other) = (true, true, Some(quadro));
 				return Some(Note::Joined);
 			}
 			REFUSED if !self.server => { self.link = None; return Some(Note::Left("The two games have\ndifferent versions".into())); }
-			REMOVED if !self.server => while let Some(id) = r.u32() { w.net_removed(id); },
+			// di un quadro in cui non siamo insieme non interessa nulla
+			REMOVED | SPAWN | RPC | STATE if !self.together => {}
+			REMOVED if w.is_client() => while let Some(id) = r.u32() { w.net_removed(id); },
 			SPAWN => { let (id, prefab) = (r.u32()?, r.u8()?); let at = r.v2()?; w.spawn_copy(id, prefab as i32, at); }
 			RPC => {
 				let (id, k) = (r.u32()?, r.u8()?);
 				let rpc = read_rpc(k, &mut r)?;
 				let i = w.by_net(id)?; // l'oggetto nel frattempo può essere sparito
-				if self.server && kept(k) { put(&mut self.buffered, (id, k), m.to_vec()); }
+				if kept(k) { put(&mut self.buffered, (id, k), m.to_vec()); }
 				w.receive(i, rpc);
 			}
 			STATE => while let Some(id) = r.u32() {
 				let p = r.v2()?;
 				if let Some(i) = w.by_net(id) { if !w.is_mine(i) { w.move_to(i, p); } }
 			},
-			RESTART if self.server => if w.ended { return Some(Note::Restart); },
-			RESTART => {
-				self.ready = false;
-				self.pending.clear();
-				self.events.clear();
-				self.events.push(Pack::new(HELLO).u32(PROTOCOL).0);
-				return Some(Note::Restart);
+			POINTS => w.gui.points_other = r.i32()?,
+			WHERE => {
+				let (quadro, moves, waits) = (r.u8()? as usize, r.u32()?, r.u8()? != 0);
+				if quadro > EPILOGUE { return None; }
+				let here = quadro == w.d.n && quadro != EPILOGUE;
+				// se l'aspetto e lui arriva adesso, resto ad aspettarlo solo se sarà lui ad accogliermi
+				if self.together || !here || self.server { self.parted(w, 0.0); }
+				(self.other, self.theirs) = (Some(quadro), moves);
+				if !here { return (quadro != w.d.n).then_some(Note::Away(quadro)); }
+				// arrivati insieme senza saperlo: accoglie John
+				if waits || self.server { return Some(Note::Met); }
+			}
+			FOLLOW if self.together => {
+				let quadro = r.u8()? as usize;
+				if quadro > EPILOGUE { return None; }
+				(self.together, self.other) = (false, Some(quadro));
+				return Some(Note::Follow(quadro));
 			}
 			_ => {}
 		}
 		None
 	}
-	/// Accoglie Jack e gli manda la situazione corrente.
+	/// Accoglie l'altro nel mio quadro e gli manda la situazione corrente.
 	pub fn welcome(&mut self, w: &mut World) {
 		self.visits += 1;
-		w.jack_joined();
-		self.events.push(Pack::new(WELCOME).u32(self.visits).0);
-		self.ready = true;
+		w.other_joined();
+		// i numeri degli oggetti creati dopo non devono ripetersi: ogni visita ha i suoi
+		let visit = (self.server as u32) << 10 | self.visits & 0x3FF;
+		self.events.push(Pack::new(WELCOME).u32(visit).u8(w.d.n as u8).u32(self.theirs).0);
+		(self.ready, self.together, self.other) = (true, true, Some(w.d.n));
 		let gone: Vec<u32> = w.o[..w.scene_count].iter().filter(|o| !o.alive).filter_map(|o| o.net.as_ref()).map(|n| n.id).filter(|&i| i != 0).collect();
 		if !gone.is_empty() { self.events.push(gone.iter().fold(Pack::new(REMOVED), |p, &i| p.u32(i)).0); }
 		for o in w.o.iter().filter(|o| o.alive) {
@@ -236,15 +295,20 @@ impl Session {
 	}
 	/// Messaggi in partenza, a fine fotogramma.
 	pub fn flush(&mut self, w: &mut World, now: f64) {
+		w.away = self.ready && !self.together;
+		if self.ready && self.told != Some(w.gui.points) {
+			self.told = Some(w.gui.points);
+			self.events.push(Pack::new(POINTS).u32(w.gui.points as u32).0);
+		}
 		for o in std::mem::take(&mut w.out) {
 			match o {
 				Out::Rpc(id, r) => {
 					let (k, m) = write_rpc(id, &r);
-					if self.server && kept(k) { put(&mut self.buffered, (id, k), m.clone()); }
-					if !self.ready { continue; }
+					if kept(k) { put(&mut self.buffered, (id, k), m.clone()); }
+					if !self.together { continue; }
 					if latest(k) { put(&mut self.pending, (id, k), m); } else { self.events.push(m); }
 				}
-				Out::Spawn { id, prefab, at } => if self.ready { self.events.push(Pack::new(SPAWN).u32(id).u8(prefab as u8).f32(at.x).f32(at.y).0); },
+				Out::Spawn { id, prefab, at } => if self.together { self.events.push(Pack::new(SPAWN).u32(id).u8(prefab as u8).f32(at.x).f32(at.y).0); },
 			}
 		}
 		let Some(link) = &self.link else { return };
@@ -252,7 +316,7 @@ impl Session {
 			self.next_send = now + SEND_EVERY;
 			let all = now >= self.next_refresh;
 			if all { self.next_refresh = now + REFRESH_EVERY; self.events.push(vec![PING]); }
-			if self.ready {
+			if self.together {
 				self.events.extend(std::mem::take(&mut self.pending).into_iter().map(|p| p.1));
 				self.events.extend(states(w, all));
 			}

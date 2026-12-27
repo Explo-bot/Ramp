@@ -20,8 +20,13 @@ for (const e of ["pointerdown", "touchend", "keydown"]) addEventListener(e, () =
 // Con la pagina nascosta il gioco si ferma: si fermano anche i suoni.
 document.addEventListener("visibilitychange", () => { if (ramp.audio) document.hidden ? ramp.audio.suspend() : ramp.unlock(); });
 
-function loadSounds(names) {
-	names.forEach(async (n, i) => {
+function loadSounds(names, now) {
+	ramp.names = names;
+	for (let i = 0; i < now; i++) loadSound(i);
+}
+// le musiche dei quadri si scaricano quando servono
+async function loadSound(i) {
+		const n = ramp.names[i];
 		try {
 			const data = await (await fetch("snd/" + n + ".mp3")).arrayBuffer();
 			// con le funzioni di ritorno, per i browser più vecchi
@@ -29,7 +34,6 @@ function loadSounds(names) {
 			const l = ramp.loops[i];
 			if (l && !l.node) startLoop(i, l.volume); // era già richiesto
 		} catch (e) { console.warn("Sound " + n + ": " + e); }
-	});
 }
 function source(i, volume, loop) {
 	const s = ramp.audio.createBufferSource(), g = ramp.audio.createGain();
@@ -40,7 +44,7 @@ function source(i, volume, loop) {
 	s.start();
 	return { node: s, gain: g, volume };
 }
-function startLoop(i, volume) { ramp.loops[i] = ramp.sounds[i] ? source(i, volume, true) : { volume }; }
+function startLoop(i, volume) { if (!ramp.sounds[i] && i >= ramp.now && !ramp.asked[i]) { ramp.asked[i] = true; loadSound(i); } ramp.loops[i] = ramp.sounds[i] ? source(i, volume, true) : { volume }; }
 
 const bytes = (p, n) => new Uint8Array(wasm_memory.buffer, p, n);
 
@@ -56,7 +60,7 @@ miniquad_add_plugin({
 		// dopo il fotogramma: il programma non può essere richiamato mentre sta lavorando
 		ramp_scale: k => { ramp.scale = k; setTimeout(() => dispatchEvent(new Event("resize"))); },
 
-		ramp_snd_load: (p, n) => { ramp.unlock(); loadSounds(new TextDecoder().decode(bytes(p, n)).trim().split(" ")); },
+		ramp_snd_load: (p, n, now) => { ramp.unlock(); ramp.now = now; ramp.asked = []; loadSounds(new TextDecoder().decode(bytes(p, n)).trim().split(" "), now); },
 		ramp_snd_play: (i, v) => { if (ramp.sounds[i] && ramp.audio.state === "running") source(i, v, false); },
 		ramp_snd_loop: (i, v) => {
 			const l = ramp.loops[i];

@@ -11,6 +11,12 @@ use std::rc::Rc;
 
 pub const ROOT: usize = 0;
 pub const NONE: usize = usize::MAX;
+/// John e Jack hanno una corsia tutta per loro: chi li incrocia comincia da questa profondità in poi, tutto intero, e passa dietro.
+pub const LANE: f32 = 2.2;
+/// Dietro alla corsia dei nemici cominciano le scenografie.
+pub const SCENERY: f32 = 6.6;
+/// Quanto sta indietro il cannone, e un mezzo mentre nessuno lo guida.
+pub const PARKED: f32 = 5.0;
 /// Fotogrammi e durata del paracadute che si chiude.
 pub const CHUTE_STEPS: usize = 72;
 const CHUTE_TIME: f32 = 1.8;
@@ -69,6 +75,7 @@ pub enum Tick {
 	Chute { chute: usize, steps: Vec<usize>, q: f32 },
 	Boom { bits: Vec<usize>, unit: f32 },
 	Body(Box<Body>),
+	Toy(crate::cast::Toy),
 }
 
 pub struct Model { pub uid: u32, pub sheet: Rc<str>, pub depth: f32, pub fades: bool, pub turns: bool, pub flies: bool, pub frame: u32, pub alpha: f32, pub tint: Col4, pub on: bool, pub front: bool, pub nodes: Vec<Node>, pub tick: Tick }
@@ -87,6 +94,12 @@ impl Model {
 		self.nodes[i].mesh = Some(mesh);
 		self.nodes[i].mat = mat;
 		i
+	}
+	/// Sposta indietro il modello finché nessuna sua parte entra nella corsia dei giocatori.
+	pub fn behind(&mut self, sh: &Shapes, lane: f32) {
+		self.place();
+		let z = self.nodes.iter().filter_map(|n| n.mesh.map(|m| (n, m))).flat_map(|(n, m)| sh.list[m].verts.iter().map(|v| n.world.point(v.pos).z)).fold(f32::MAX, f32::min);
+		if z < f32::MAX { self.depth = self.depth.max(lane - z * self.nodes[ROOT].scale.x.abs()); }
 	}
 	/// Le trasformazioni nel mondo; i padri vengono sempre prima dei figli.
 	pub fn place(&mut self) {
@@ -112,6 +125,7 @@ impl Model {
 		if self.fades { self.alpha = s.alpha; }
 		let at = w.draw_pos(i);
 		let mut tick = std::mem::replace(&mut self.tick, Tick::None);
+		if let crate::data::Kind::Ride { home, .. } = o.kind { self.depth = toward(self.depth, if (o.pos - home).len() > 0.1 { 0.0 } else { PARKED }, dt * 14.0); }
 		if let Tick::Body(b) = &mut tick { b.follow(self, w, i, at, dt); } else {
 			let r = &mut self.nodes[ROOT];
 			r.pos = v3(at.x, at.y, self.depth);
@@ -126,6 +140,7 @@ impl Model {
 		let n = &mut self.nodes;
 		match tick {
 			Tick::None | Tick::Body(_) => {}
+			Tick::Toy(toy) => toy.play(n, w, i, dt, t),
 			Tick::Sway(deg, phase) => n[0].rot = n[0].rot * Q::rot_z(*deg * (t * 1.6 + *phase).sin()),
 			Tick::Spin(v) => n[0].rot = n[0].rot * Q::rot_y(t * *v % 360.0),
 			// i cubi scivolano nella nuova casella invece di saltarci

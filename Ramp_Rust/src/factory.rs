@@ -17,6 +17,13 @@ impl Factory {
 	fn turn(&mut self, n: usize) -> usize { self.count += 1; (self.count - 1) % n }
 
 	pub fn create(&mut self, w: &World, i: usize, sh: &mut Shapes) -> Model {
+		let mut m = self.build(w, i, sh);
+		// anche nel primo quadro bestie e macchinari stanno dietro a chi ci passa davanti
+		if !w.dream() && matches!(&*m.sheet, "Spider" | "Peggy" | "Arcade" | "VendingMachine" | "DD_1" | "RC" | "Door") { m.behind(sh, LANE); }
+		if &*m.sheet == "Rope" { m.depth = LANE + 3.0; }
+		m
+	}
+	fn build(&mut self, w: &World, i: usize, sh: &mut Shapes) -> Model {
 		let o = &w.o[i];
 		let s = o.spr.as_ref().unwrap();
 		let who = match o.kind { Kind::Player(0) => Some(Who::John), Kind::Player(_) => Some(Who::Jack), Kind::Rob => Some(Who::Rob), _ => None };
@@ -26,6 +33,7 @@ impl Factory {
 			m.tick = Tick::Body(Box::new(b));
 			return m;
 		}
+		if s.sheet.starts_with("q:") { return crate::sets::create(w, i, sh); }
 		// un modello di un pezzo solo
 		let one = |sh: &mut Shapes, z: f32, key: &str, f: fn(&mut MeshKit)| { let mut m = Model::new(o, z); m.add(sh, key, ROOT, O, TOON, f); m };
 		let phase = o.pos.x * 0.7;
