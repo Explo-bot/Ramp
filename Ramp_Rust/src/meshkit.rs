@@ -145,6 +145,30 @@ impl MeshKit {
 		self.color = keep;
 		self
 	}
+	/// Telo a due facce: `f` dà il punto della riga (dal bordo al centro) all'angolo dato. L'ultima riga è un punto solo.
+	pub fn cloth(&mut self, rows: usize, sides: usize, f: &dyn Fn(usize, f32) -> V3, outside: &dyn Fn(usize) -> Col4, inside: Col4) -> &mut Self {
+		let keep = self.color;
+		let at: Vec<Vec<V3>> = (0..rows).map(|i| (0..sides).map(|j| f(i, PI * 2.0 * j as f32 / sides as f32)).collect()).collect();
+		let mut n: Vec<Vec<V3>> = (0..rows).map(|i| (0..sides).map(|j| {
+			let up = at[(i + 1).min(rows - 1)][j] - at[i.saturating_sub(1)][j];
+			let n = up.cross(at[i][(j + 1) % sides] - at[i][(j + sides - 1) % sides]);
+			if n.dot(n) < 1e-10 { V3::UP } else { n.norm() }
+		}).collect()).collect();
+		let top = n[rows - 2].iter().fold(V3::UP * 0.01, |a, b| a + *b).norm();
+		n[rows - 1].fill(top);
+		for (side, thick) in [(1.0, 0.0), (-1.0, 0.06)] {
+			for i in 0..rows - 1 {
+				for j in 0..sides {
+					self.color = if side > 0.0 { outside(j) } else { inside };
+					let v = self.m.verts.len() as u32;
+					for (a, b) in [(i, j), (i, (j + 1) % sides), (i + 1, j), (i + 1, (j + 1) % sides)] { self.vert(at[a][b] - n[a][b] * thick, n[a][b] * side, V2::default()); }
+					self.quad4(v);
+				}
+			}
+		}
+		self.color = keep;
+		self
+	}
 	fn along(&mut self, a: V3, d: V3, f: impl FnOnce(&mut Self)) -> &mut Self {
 		let keep = self.at;
 		self.at = keep * M4::trs(a, Q::from_to(V3::UP, if d.dot(d) < 1e-8 { V3::UP } else { d }), V3::ONE);

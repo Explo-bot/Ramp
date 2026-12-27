@@ -302,6 +302,58 @@ fn both(a: &mut Side, b: &mut Side, sec: f32, i: Input, j: Input) {
 }
 fn ids(w: &World) -> Vec<(u32, i32)> { let mut v: Vec<_> = w.o.iter().filter(|o| o.alive).filter_map(|o| o.net.as_ref()).filter(|n| n.id != 0).map(|n| (n.id, n.prefab)).collect(); v.sort(); v }
 
+/// Jack non c'è finché nessuno lo comanda; compare sfumando, e da morto svanisce e torna alla partenza.
+#[test]
+fn jack_comes_and_goes() {
+	let lib = library();
+	let look = |w: &World| { let o = &w.o[w.players[1].obj]; (o.active, o.spr.as_ref().unwrap().alpha) };
+	// John da solo: niente Jack, né prima né durante la partita
+	let mut w = World::new(&lib, 1);
+	assert!(!look(&w).0);
+	w.play(1);
+	run(&mut w, 1.0, NO);
+	assert!(!look(&w).0);
+	// arriva la prima posizione di Jack: compare a poco a poco
+	let i = w.players[1].obj;
+	let at = w.o[i].pos;
+	let say = |w: &mut World, state: i32, at: V2| w.receive(i, Rpc::PlayerState { state, x: at.x, y: at.y, s: 1.0, v: 0.0 });
+	w.jack_joined();
+	say(&mut w, 0, at);
+	let mut last = 0.0;
+	for _ in 0..60 { w.update(FRAME, NO); let (on, a) = look(&w); assert!(on && a > last && a < 1.0); last = a; }
+	run(&mut w, 1.0, NO);
+	assert_eq!(look(&w), (true, 1.0));
+	// se ne va: resta un poco, poi svanisce
+	w.jack_left();
+	run(&mut w, 1.5, NO);
+	assert_eq!(look(&w), (true, 1.0));
+	run(&mut w, 1.0, NO);
+	assert!((0.1..0.9).contains(&look(&w).1));
+	run(&mut w, 1.5, NO);
+	assert!(!look(&w).0);
+
+	// dalla parte di Jack: cade, resta a terra, svanisce e ricompare dove era partito
+	let mut w = World::new(&lib, 2);
+	w.play(2);
+	run(&mut w, 2.0, NO);
+	assert_eq!(look(&w), (true, 1.0));
+	let home = w.o[i].pos;
+	run(&mut w, 1.0, RIGHT);
+	assert!((w.o[i].pos - home).len() > 5.0);
+	let enemy = w.o.iter().position(|o| o.alive && o.tag == Tag::Enemy).unwrap();
+	w.player_enter(1, enemy);
+	let (mut dead, mut fading, mut back) = (0, 0, 0);
+	for _ in 0..600 {
+		w.update(FRAME, NO);
+		let (on, a) = look(&w);
+		match w.players[1].state { -2 => { dead += 1; assert_eq!(a, 1.0); } -3 => if on { fading += 1 }, 0 if dead > 0 && a < 1.0 => back += 1, _ => {} }
+	}
+	println!("a terra {dead}, svanisce {fading}, ricompare {back} fotogrammi");
+	assert!((170..200).contains(&dead) && (60..80).contains(&fading) && (60..80).contains(&back));
+	assert_eq!(look(&w), (true, 1.0));
+	assert!((w.o[i].pos - home).len() < 0.5);
+}
+
 #[test]
 fn two_players() {
 	let lib = library();

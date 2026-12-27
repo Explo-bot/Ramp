@@ -99,7 +99,7 @@ impl World {
 		let i_ship = find("Galaxians");
 		let mut w = World {
 			scene_count: o.len(), next_uid: o.len() as u32 + 1, prefabs: lib.prefabs.clone(), masks, touching: Vec::new(), now: 0.0, fixed: 0.0, acc: 0.0,
-			me: 0, role: Role::Menu, players: [Player::new(john, 1), Player::new(jack, 2)], gui: Gui::default(), input: Input::default(), gunning: false,
+			me: 0, role: Role::Menu, players: [Player::new(john, 1, o[john].pos), Player::new(jack, 2, o[jack].pos)], gui: Gui::default(), input: Input::default(), gunning: false,
 			rng: Rng(seed | 1), out: Vec::new(), linked: false, next_net: 0, sounds: Vec::new(), loops: [false, false, false, true, true], music_volume: 0.15,
 			cam: v2(67.37668, 83.38639), ortho: VIEW, focus: V2::default(), fixed_camera: false, debug: false,
 			rob: Rob { state: 1, prev: 1, vel: v2(-2.0, 0.0), prev_vel: 2.5, scale_x: -0.9, prev_scale: 1.0, t: 0.0, cry: 0.0, quake: 0.0, earth: o[earth].pos, last: 0 },
@@ -107,6 +107,7 @@ impl World {
 			i_rob: rob, i_earth: earth, i_pengo: find("Pengo"), i_pig: find("MrPig"), i_ship, i_laser: find("Laser"), i_rc: find("RC"), i_arcade: find("Arcade"),
 			i_aliens: find("Space Invaders"), i_gui: find("GUI Manager"), i_birds: find("Tree_1"), o,
 		};
+		w.o[jack].active = false; // compare quando qualcuno lo comanda
 		w.next_net = w.o.iter().filter_map(|o| o.net.as_ref()).map(|n| n.id).max().unwrap_or(0) + 1;
 		// il robot si muove insieme alla zona del terremoto
 		w.o[rob].parent = Some(earth);
@@ -150,6 +151,7 @@ impl World {
 	/// Comincia la partita come John (1) o come Jack (2).
 	pub fn play(&mut self, me: usize) {
 		self.me = me;
+		if me == 2 { self.players[1].present = true; }
 		self.role = if me == 1 { Role::Server } else { Role::Client };
 		self.gui.start();
 		self.loops[Loop::Music as usize] = true;
@@ -226,7 +228,7 @@ impl World {
 		}
 	}
 	fn frame_update(&mut self, dt: f32) {
-		for k in 0..2 { self.player_update(k); }
+		for k in 0..2 { self.player_update(k, dt); }
 		self.pig(dt);
 		for i in 0..self.o.len() {
 			if !self.o[i].alive || !self.o[i].active { continue; }

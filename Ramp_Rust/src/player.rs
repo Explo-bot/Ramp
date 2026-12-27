@@ -13,11 +13,17 @@ const JUMP_Y: f32 = 400.0;
 const FOOT: f32 = -4.03;
 const FORE: i32 = 4;
 const BACK: i32 = 2;
+/// Jack compare e scompare in questo tempo.
+const FADE: f32 = 1.2;
+/// Dopo essere svanito Jack ricompare alla partenza.
+const RETURN: f64 = 2.0;
+const GONE: i32 = -3;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-enum Mode { #[default] None, Standing, Walking, Jumping, Climbing, Falling, Falled }
+enum Mode { #[default] None, Standing, Walking, Jumping, Climbing, Falling, Falled, Gone }
 
-/// Stati: 0 fermo, 1 cammina, 2 salta, 3 si arrampica, 4 fermo sulla scala, 5 beve, 6 fa pipì, 7 cubo, 8 non ancora fatto, 9 telecomando, 10 vola, -1 cade, -2 svenuto
+/// Stati: 0 fermo, 1 cammina, 2 salta, 3 si arrampica, 4 fermo sulla scala, 5 beve, 6 fa pipì, 7 cubo, 8 non ancora fatto, 9 telecomando, 10 vola, -1 cade, -2 svenuto,
+/// -3 svanisce (solo Jack)
 #[derive(Default, Clone, Debug)]
 pub struct Player {
 	pub obj: usize,
@@ -36,8 +42,13 @@ pub struct Player {
 	drunk: bool, vm: bool, rc_on: bool, flying: bool, cubed: bool, in_cube: bool, cur: bool,
 	pub pigging: bool,
 	landing: V2,
+	home: V2,
+	/// Jack c'è solo quando qualcuno lo comanda; quanto si vede va da 0 a 1.
+	pub present: bool,
+	pub shown: f32,
+	leave_at: f64,
 }
-impl Player { pub fn new(obj: usize, who: usize) -> Player { Player { obj, who, mode: Mode::Standing, released: true, scale_x: 1.0, ..Default::default() } } }
+impl Player { pub fn new(obj: usize, who: usize, home: V2) -> Player { Player { obj, who, home, mode: Mode::Standing, released: true, scale_x: 1.0, ..Default::default() } } }
 
 impl World {
 	pub fn local(&self, k: usize) -> bool { self.me != 0 && self.players[k].who == self.me }
@@ -79,8 +90,32 @@ impl World {
 		}
 		let (state, vx) = (self.players[k].state, self.players[k].vx);
 		let a = self.o[i].anim.as_mut().unwrap();
-		a.value = state;
+		a.value = if state == GONE { -2 } else { state };
 		a.speed = vx.abs();
+	}
+
+	/// Jack appena entrato, visto da John: compare quando arriva la sua prima posizione.
+	pub fn jack_joined(&mut self) { let p = &mut self.players[1]; (p.present, p.shown, p.leave_at) = (false, 0.0, 0.0); }
+	/// Nessuno comanda più Jack: resta lì qualche secondo e poi svanisce.
+	pub fn jack_left(&mut self) {
+		let at = self.now + 2.0;
+		let p = &mut self.players[1];
+		if !p.present { return; }
+		(p.leave_at, p.vx) = (at, 0.0);
+		p.state = match p.state { 1 => 0, 3 => 4, s => s }; // non cammina sul posto
+	}
+	fn fade_jack(&mut self, dt: f32) {
+		let (now, i) = (self.now, self.players[1].obj);
+		let p = &mut self.players[1];
+		if p.leave_at > 0.0 && now > p.leave_at { (p.present, p.leave_at) = (false, 0.0); }
+		p.shown = toward(p.shown, if p.present && p.state != GONE { 1.0 } else { 0.0 }, dt / FADE);
+		// spento non tocca nulla, e nulla lo tocca
+		self.o[i].active = p.shown > 0.0;
+		self.o[i].spr.as_mut().unwrap().alpha = p.shown * if p.inv { 0.5 } else { 1.0 };
+	}
+	fn vanish(&mut self, k: usize) {
+		let p = &mut self.players[k];
+		(p.mode, p.state, p.t) = (Mode::Gone, GONE, self.fixed);
 	}
 
 	fn moving(&mut self, k: usize, i: usize, pos: V2) {
@@ -89,9 +124,17 @@ impl World {
 		let (laddered, top) = (on_ladder(self, pos.y + FOOT), on_ladder(self, pos.y));
 		(self.players[k].grounded, self.players[k].laddered, self.players[k].top) = (grounded, laddered, top);
 		if (self.players[k].mode == Mode::Climbing || grounded) && !self.players[k].inv && self.point_hits(pos, QUAKE) { self.falling(k); }
+		if self.players[k].mode == Mode::Gone {
+			if self.fixed - self.players[k].t > RETURN {
+				let home = self.players[k].home;
+				self.set_pos(i, home);
+				self.idle(k);
+			}
+			return;
+		}
 		if matches!(self.players[k].mode, Mode::Falling | Mode::Falled) {
 			if pos.y < -12.8 {
-				if self.players[k].mode == Mode::Falling { self.falled(k); } else if self.fixed - self.players[k].t > 3.0 { self.idle(k); }
+				if self.players[k].mode == Mode::Falling { self.falled(k); } else if self.fixed - self.players[k].t > 3.0 { if k == 1 { self.vanish(k); } else { self.idle(k); } }
 			}
 			return;
 		}
@@ -134,8 +177,9 @@ impl World {
 		self.o[i].scale.x = self.players[k].scale_x;
 	}
 
-	pub fn player_update(&mut self, k: usize) {
+	pub fn player_update(&mut self, k: usize, dt: f32) {
 		if self.me == 0 { return; }
+		if k == 1 { self.fade_jack(dt); }
 		let i = self.players[k].obj;
 		if self.local(k) {
 			let input = self.input;
@@ -245,9 +289,10 @@ impl World {
 	}
 	pub fn player_state(&mut self, k: usize, state: i32, at: V2, s: f32, v: f32) {
 		let i = self.players[k].obj;
+		self.players[k].present = true;
 		(self.players[k].state, self.players[k].vx) = (state, v);
 		self.o[i].layer = if state == -1 { FALLING } else { PLAYER };
-		match state { -1 | 10 => self.order(k, FORE), -2 => self.order(k, BACK), _ => {} }
+		match state { -1 | 10 => self.order(k, FORE), -2 | GONE => self.order(k, BACK), _ => {} }
 		self.move_to(i, at);
 		self.o[i].scale.x = s;
 	}

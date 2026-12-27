@@ -103,7 +103,9 @@ diventa WebAssembly per il browser del telefono e un APK per Amazon Fire TV.
 - chi passa ubriaco dietro il muro non prende i diamanti;
 - le bevute di John, Jack e Mr ROB si vedono molto meglio;
 - le casse scendono sempre in primo piano;
-- Jack può entrare dal telefono anche a partita cominciata.
+- il paracadute delle casse si affloscia e si ripiega con un movimento continuo;
+- Jack può entrare dal telefono anche a partita cominciata: il codice QR resta sempre in basso a destra;
+- Jack c'è solo quando qualcuno lo comanda: compare sfumando e, se muore, svanisce e ricompare alla partenza.
 
 ![Il rompicapo dei cubi, con le istruzioni](docs/rust-cubi.jpg)
 

@@ -151,13 +151,10 @@ impl Factory {
 			"Arrow" => one(sh, 0.0, "freccia", props::arrow),
 			"parachute" => {
 				let mut m = one(sh, 0.0, "cassa", props::crate_box);
-				let chute = m.joint(ROOT, O);
-				let dome = m.add(sh, "paracadute", chute, p(0.0, 1.55, 0.0), TOON, props::chute);
-				m.add(sh, "funi", chute, O, TOON, |k| {
-					k.paint(0xE6E8F0);
-					for i in 0..8 { let d = Q::rot_y(i as f32 * 45.0 + 20.0) * V3::RIGHT; k.rod(p(d.x * 2.1, -3.3, d.z * 1.6), p(0.0, 1.55, 0.0) + d * 5.8, 0.05, 4.0); }
-				});
-				m.tick = Tick::Chute { chute, dome, open: 1.0 };
+				// i fotogrammi della chiusura, preparati una volta per tutte le casse
+				let steps: Vec<usize> = (0..=CHUTE_STEPS).map(|i| sh.get(&format!("paracadute{i}"), |k| props::chute(k, i as f32 / CHUTE_STEPS as f32))).collect();
+				let chute = m.add_mesh(steps[0], ROOT, O, TOON);
+				m.tick = Tick::Chute { chute, steps, q: 0.0 };
 				m
 			}
 			"Pengo" => {

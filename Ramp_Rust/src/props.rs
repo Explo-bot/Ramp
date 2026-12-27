@@ -278,10 +278,41 @@ pub fn crate_box(k: &mut MeshKit) {
 	k.paint(0x5B3A1E).pixels(&ACME, -1.28, 0.4, 0.15, -1.93, -1.8).origin();
 }
 
-pub fn chute(k: &mut MeshKit) {
-	let gores = |i: f32| ink(if (i / 2.0).floor() % 2.0 == 0.0 { 0xF4F5FA } else { 0xFF6B5E }, 0.0);
-	k.lathe_in(&[v(6.0, 0.0), v(5.75, 1.5), v(4.8, 3.0), v(3.0, 4.1), v(0.0, 4.6)], 24.0, Some(&gores), false);
-	k.paint(0x9AA0AE).lathe(&[v(0.0, 4.45), v(2.9, 3.95), v(4.65, 2.9), v(5.6, 1.45), v(5.85, 0.0)], 24.0);
+/// Paracadute con le funi, da aperto (q = 0) a ripiegato dentro la cassa (q = 1). A terra il telo si affloscia
+/// partendo dal bordo, ondeggia, si adagia sulla cassa e viene tirato dentro.
+pub fn chute(k: &mut MeshKit, q: f32) {
+	const LID: f32 = -3.25; // il coperchio della cassa
+	let ease = |a: f32, b: f32| { let t = ((q - a) / (b - a)).clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) };
+	let (rim, crown, pull) = (ease(0.0, 0.5), ease(0.06, 0.62), ease(0.6, 1.0));
+	let wave = (PI * (q / 0.8).min(1.0)).sin();
+	let open = [v(6.0, 0.0), v(5.75, 1.5), v(4.8, 3.0), v(3.0, 4.1), v(0.0, 4.6)];
+	let at = |i: usize, a: f32| {
+		let o = if i % 2 == 0 { open[i / 2] } else { (open[i / 2] + open[i / 2 + 1]) * 0.5 };
+		let high = o.y / 4.6;
+		let r = o.x * (1.0 + 0.1 * wave + 0.09 * rim * (12.0 * a).cos() * (1.0 - high) + 0.07 * wave * (5.0 * a - 9.0 * q).sin());
+		let (x, z) = (r * a.cos(), r * a.sin() * (1.0 - 0.25 * rim));
+		// oltre il bordo della cassa il telo pende, ma non sotto terra
+		let hang = ((x / 2.4).powi(2) + (z / 1.9).powi(2)).sqrt() - 1.0;
+		let rest = (LID + 0.45 * high - 0.95 * hang.max(0.0)).max(-5.9 + 0.3 * high);
+		let mut y = lerp(1.55 + o.y, rest, lerp(rim, crown, high));
+		y += 0.55 * wave * (3.0 * a + 8.0 * q).sin() * o.x / 6.0;
+		// il centro cade un po' di lato, poi tutto rientra nel coperchio
+		let lean = 1.7 * wave * high;
+		let keep = 1.0 - pull;
+		p((x + lean) * keep, lerp(y, LID - 0.1, pull) + 1.3 * (PI * pull).sin() * (1.0 - high), z * keep)
+	};
+	let gores = |j: usize| ink(if j / 2 % 2 == 0 { 0xF4F5FA } else { 0xFF6B5E }, 0.0);
+	k.cloth(9, 24, &at, &gores, ink(0x9AA0AE, 0.0));
+	k.paint(0xE6E8F0);
+	for i in 0..8 {
+		let a = -(i as f32 * 45.0 + 20.0) * PI / 180.0;
+		let (low, high) = (p(a.cos() * 2.1 * (1.0 - pull), -3.3, a.sin() * 1.6 * (1.0 - pull)), at(0, a));
+		// quando il telo scende le funi non sono più tese
+		let slack = (6.2 - (high - low).len()).max(0.0) * 0.16 * (1.0 - pull);
+		let mid = |t: f32| { let m = lerp3(low, high, t); p(m.x * (1.0 + 0.12 * slack), (m.y - slack * 0.8).max(-5.9), m.z * (1.0 + 0.12 * slack)) };
+		let path = [low, mid(0.33), mid(0.67), high];
+		if pull < 0.97 { for s in 0..3 { k.rod(path[s], path[s + 1], 0.05, 3.0); } }
+	}
 }
 
 pub fn rock(k: &mut MeshKit) {

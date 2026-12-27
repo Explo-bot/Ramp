@@ -270,7 +270,7 @@ impl Renderer {
 				let k = |v: V3| [v.x * s, v.y * s, v.z * s, 0.0];
 				let g = &self.meshes[id];
 				self.ctx.apply_bindings_from_slice(&[g.vb], g.ib, &[tex, self.map]);
-				self.ctx.apply_uniforms(UniformsSource::table(&Toon { vp: if m.front { near.0 } else { shot.vp.0 }, sun: shot.sun.0, model: n.world.0, nx: k(c[0]), ny: k(c[1]), nz: k(c[2]), light: if m.front { [l.x, l.y, l.z, 0.0] } else { light }, eye: [shot.eye.x, shot.eye.y, shot.eye.z, 0.0], tint: [m.tint.r, m.tint.g, m.tint.b, m.alpha], params: [glow, 1.0, cut, 0.0] }));
+				self.ctx.apply_uniforms(UniformsSource::table(&Toon { vp: if m.front { near.0 } else { shot.vp.0 }, sun: shot.sun.0, model: n.world.0, nx: k(c[0]), ny: k(c[1]), nz: k(c[2]), light: if m.front && shot.shadows { [l.x, l.y, l.z, 0.2] } else { light }, eye: [shot.eye.x, shot.eye.y, shot.eye.z, 0.0], tint: [m.tint.r, m.tint.g, m.tint.b, m.alpha], params: [glow, 1.0, cut, 0.0] }));
 				self.ctx.draw(0, g.n, 1);
 				self.draws += 1;
 			}

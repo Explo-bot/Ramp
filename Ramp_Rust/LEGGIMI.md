@@ -6,6 +6,9 @@ Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
 - **Giocare**: `Build\Ramp! Rust.exe`. È un file solo: non si installa e si può copiare dove si vuole.
 - **In due**: dal menu `John waits for Jack` su un PC e `Join a game with Jack` sull'altro, oppure si inquadra il
   codice QR con il telefono, collegato alla stessa rete Wi-Fi. La pagina per il telefono la consegna il gioco stesso.
+  Mentre si gioca con John il codice resta sempre in basso a destra.
+- **Jack** c'è solo quando qualcuno lo comanda: compare sfumando quando il giocatore si collega. Se muore, dopo qualche
+  secondo svanisce e ricompare alla partenza; se il giocatore se ne va, svanisce e basta.
 - La prima volta Windows chiede se il gioco può usare la rete: va permesso sulle reti private. Porte: TCP 21170
   (pagina e partita), UDP 21171 (ricerca delle partite).
 - **Se il telefono non si collega**: usa la stessa rete Wi-Fi del PC (non i dati del cellulare né la rete ospiti). Il codice

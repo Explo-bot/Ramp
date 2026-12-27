@@ -14,6 +14,7 @@ pub struct Anchor { pub fx: f32, pub fy: f32 }
 pub const TOP_LEFT: Anchor = Anchor { fx: 0.0, fy: 0.0 };
 pub const TOP: Anchor = Anchor { fx: 0.5, fy: 0.0 };
 pub const CENTER: Anchor = Anchor { fx: 0.5, fy: 0.5 };
+pub const BOTTOM: Anchor = Anchor { fx: 0.5, fy: 1.0 };
 pub const BOTTOM_LEFT: Anchor = Anchor { fx: 0.0, fy: 1.0 };
 pub const BOTTOM_RIGHT: Anchor = Anchor { fx: 1.0, fy: 1.0 };
 

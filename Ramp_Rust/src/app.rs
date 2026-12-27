@@ -66,12 +66,13 @@ pub struct App {
 	w: World, lib: data::Library, view: View, hud: Hud, audio: Audio, controls: Controls, menu: Menu,
 	session: Option<Session>, #[cfg(not(target_arch = "wasm32"))] search: Option<crate::net::Search>,
 	goodbye: Option<String>, last: f64, start: f64, full: bool, frames: u32, speed: Speed, leave_until: f64, asleep: bool,
+	#[cfg(not(target_arch = "wasm32"))] url: String, #[cfg(not(target_arch = "wasm32"))] url_at: f64,
 	#[cfg(not(target_arch = "wasm32"))] script: Option<Script>,
 }
 
 /// Prova automatica: comandi a tempo e fotografie.
 #[cfg(not(target_arch = "wasm32"))]
-struct Script { steps: Vec<(f64, String)>, t: f64, input: Input }
+struct Script { steps: Vec<(f64, String)>, t: f64, input: Input, pace: Option<f32> }
 
 /// Sul telefono, se in partita si resta sotto i 28 fotogrammi, si disegnano meno punti.
 struct Speed { since: f64, frames: u32, scale: f32, before: f64, settled: bool }
@@ -85,6 +86,7 @@ impl App {
 			w, lib, view: View::new(), hud: Hud::new(), audio: Audio::new(), controls: Controls::new(), menu: Menu::default(), session: None,
 			#[cfg(not(target_arch = "wasm32"))] search: None,
 			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false }, leave_until: 0.0, asleep: false,
+			#[cfg(not(target_arch = "wasm32"))] url: String::new(), #[cfg(not(target_arch = "wasm32"))] url_at: 0.0,
 			#[cfg(not(target_arch = "wasm32"))] script: script(),
 		};
 		a.open_menu();
@@ -117,11 +119,37 @@ impl App {
 		self.w.linked = self.session.is_some();
 		self.w.linked
 	}
+	/// Prepara il codice con l'indirizzo di adesso; false se il computer non è in rete.
+	#[cfg(not(target_arch = "wasm32"))]
+	fn read_url(&mut self) -> bool {
+		let url = crate::net::url().filter(|u| u.len() <= crate::qr::MAX).unwrap_or_default();
+		if url != self.url && !url.is_empty() { self.view.r.put_image("qr", &crate::qr::image(&url)); }
+		self.url = url;
+		self.url_at = self.time() + 10.0;
+		!self.url.is_empty()
+	}
+	/// Mentre si gioca con John il codice resta in basso a destra: Jack può entrare quando vuole.
+	#[cfg(not(target_arch = "wasm32"))]
+	fn corner_qr(&mut self) {
+		if self.w.me != 1 || self.session.is_none() { return; }
+		if self.time() > self.url_at { self.read_url(); } // la rete può arrivare dopo, o cambiare
+		if self.url.is_empty() { return; }
+		// un numero intero di punti per quadretto: così si legge anche piccolo; con i comandi a tocco si sposta al centro
+		let side = (130.0 * self.hud.k / crate::qr::SIDE as f32).round().max(2.0) * crate::qr::SIDE as f32 / self.hud.k;
+		let (at, x) = if self.controls.touched { (crate::hud::BOTTOM, -side / 2.0) } else { (crate::hud::BOTTOM_RIGHT, -side - 10.0) };
+		let (white, qr) = (self.view.r.white(), self.view.r.texture("qr"));
+		let q = self.hud.place(at, [x, -side - 26.0, side, side + 16.0]);
+		self.hud.image(white, q, WHITE);
+		let q = self.hud.place(at, [x, -side - 26.0, side, side]);
+		self.hud.image(qr, [q[0].round(), q[1].round(), q[2].round(), q[3].round()], WHITE);
+		let q = self.hud.place(at, [x + side / 2.0, -19.0, 0.0, 0.0]);
+		self.hud.text(&mut self.view.r, "Play Jack on your phone", 12.0, [q[0], q[1]], crate::hud::Align::Center, 0.5, rgba(0.0, 0.0, 0.0, 1.0));
+	}
 	/// Codice da inquadrare con il telefono per giocare con Jack nel browser.
 	#[cfg(not(target_arch = "wasm32"))]
 	fn show_qr(&mut self, x: f32) {
-		let Some(url) = crate::net::url().filter(|u| u.len() <= crate::qr::MAX) else { return };
-		self.view.r.put_image("qr", &crate::qr::image(&url));
+		if !self.read_url() { return; }
+		let url = &self.url;
 		self.menu.picture([x, -175.0, 185.0, 185.0], &format!("Play Jack on your phone\n(same Wi-Fi as this {})\n{url}", if TV { "TV" } else { "PC" }));
 	}
 	fn stop(&mut self) {
@@ -260,7 +288,7 @@ impl App {
 fn script() -> Option<Script> {
 	let args: Vec<String> = std::env::args().skip(1).collect();
 	let i = args.iter().position(|a| a == "--prova")?;
-	Some(Script { t: 0.0, input: Input::default(), steps: args.get(i + 1)?.split(';').filter_map(|s| { let (t, c) = s.trim().split_once(' ')?; Some((t.parse().ok()?, c.to_string())) }).collect() })
+	Some(Script { t: 0.0, input: Input::default(), pace: None, steps: args.get(i + 1)?.split(';').filter_map(|s| { let (t, c) = s.trim().split_once(' ')?; Some((t.parse().ok()?, c.to_string())) }).collect() })
 }
 #[cfg(not(target_arch = "wasm32"))]
 impl App {
@@ -294,6 +322,8 @@ impl App {
 					if let data::Kind::Acme { parked, .. } = &mut self.w.o[i].kind { *parked = false; }
 					self.w.set_kinematic(i, false);
 				}
+				// da qui in poi ogni fotogramma dura uguale: le fotografie in sequenza vengono regolari
+				"passo" => s.pace = n(1),
 				"guarda" => { self.w.fixed_camera = true; self.w.cam = v2(n(1).unwrap(), n(2).unwrap()); if let Some(o) = n(3) { self.w.ortho = o; } }
 				"tocca" => { let q = self.hud.place(crate::hud::TOP_LEFT, [n(1).unwrap(), n(2).unwrap(), 0.0, 0.0]); self.tap(q[0], q[1]); }
 				"dito" => self.controls.touch(1, Some(v2(n(1).unwrap(), n(2).unwrap())), true),
@@ -319,6 +349,8 @@ impl EventHandler for App {
 		let now = date::now();
 		// il primo fotogramma prepara i modelli: quel tempo non conta
 		let dt = if self.frames < 2 { 1.0 / 60.0 } else { (now - self.last).max(0.0) as f32 };
+		#[cfg(not(target_arch = "wasm32"))]
+		let dt = self.script.as_ref().and_then(|s| s.pace).unwrap_or(dt);
 		self.last = now;
 		let (w, h) = window::screen_size();
 		self.hud.begin(w, h);
@@ -348,6 +380,8 @@ impl EventHandler for App {
 		self.view.draw(&self.w, dt);
 		let front = self.w.me == 0 && !WEB && self.menu.first_page();
 		self.hud.game(&mut self.view.r, &self.w.gui, self.w.me, front);
+		#[cfg(not(target_arch = "wasm32"))]
+		self.corner_qr();
 		self.menu.draw(&mut self.hud, &mut self.view.r, t);
 		if self.w.me != 0 { self.controls.draw(&mut self.hud, &mut self.view.r); }
 		self.view.r.hud(&self.hud);

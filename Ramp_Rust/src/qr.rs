@@ -5,13 +5,15 @@ use crate::image::Image;
 pub const MAX: usize = 42;
 const SIZE: usize = 29;
 const BORDER: usize = 4;
+/// Quadretti per lato, bordo bianco compreso.
+pub const SIDE: usize = SIZE + 2 * BORDER;
 const DATA: usize = 44;
 const CHECK: usize = 26;
 const FORMAT: u32 = 0x5412; // correzione M e maschera 0, già codificati
 
 pub fn image(text: &str) -> Image {
 	let dark = encode(text);
-	let side = SIZE + 2 * BORDER;
+	let side = SIDE;
 	let mut px = vec![255u8; side * side * 4];
 	for y in 0..SIZE {
 		for x in 0..SIZE {

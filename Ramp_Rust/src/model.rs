@@ -11,6 +11,9 @@ use std::rc::Rc;
 
 pub const ROOT: usize = 0;
 pub const NONE: usize = usize::MAX;
+/// Fotogrammi e durata del paracadute che si chiude.
+pub const CHUTE_STEPS: usize = 72;
+const CHUTE_TIME: f32 = 1.8;
 /// Punti dell'immagine con la scritta del fumetto (cento per unità).
 pub const TEXT_PX: (usize, usize) = (400, 172);
 
@@ -63,7 +66,7 @@ pub enum Tick {
 	Temple(usize, usize), Drum(Vec<usize>), Radio(usize),
 	Diamond { gem: usize, spark: usize, phase: f32 },
 	Butterfly(usize, usize), Spider { body: usize, web: usize, clod: Option<usize> }, Pig(usize),
-	Chute { chute: usize, dome: usize, open: f32 },
+	Chute { chute: usize, steps: Vec<usize>, q: f32 },
 	Boom { bits: Vec<usize>, unit: f32 },
 	Body(Box<Body>),
 }
@@ -167,17 +170,17 @@ impl Model {
 				n[*body].rot = Q::euler(0.0, 16.0 * (t * 1.4).sin(), 5.0 * (t * 3.0).sin());
 			}
 			Tick::Pig(k) => n[*k].rot = Q::euler(0.0, 16.0 + 7.0 * (t * 0.9).sin(), 1.5 * (t * 2.0).sin()),
-			Tick::Chute { chute, dome, open } => {
-				// 0 aperto, 1 e 2 si sgonfia, 3 solo cassa
-				*open = toward(*open, [1.0, 0.85, 0.4, 0.0][self.frame.min(3) as usize], dt * 4.0);
+			Tick::Chute { chute, steps, q } => {
+				// si chiude da quando la cassa tocca terra; una cassa che riparte ce l'ha di nuovo aperto
+				let landed = matches!(w.o[i].kind, crate::data::Kind::Acme { landed: true, .. });
+				*q = if landed { (*q + dt / CHUTE_TIME).min(1.0) } else { 0.0 };
 				let k = &mut n[*chute];
-				k.on = *open > 0.02;
+				k.on = *q < 1.0;
+				k.mesh = Some(steps[(*q * CHUTE_STEPS as f32).round() as usize]);
 				// finché scende, e finché il paracadute non si è chiuso, passa davanti a tutto
-				self.front = k.on || !matches!(w.o[i].kind, crate::data::Kind::Acme { landed: true, .. });
-				k.scale = v3(0.75 + 0.25 * *open, 1.0, 0.75 + 0.25 * *open);
-				k.pos = v3(0.0, (*open - 1.0) * 3.2, 0.0);
-				n[*dome].scale = v3(1.0, open.max(0.12), 1.0);
-				if self.frame == 0 { n[0].rot = n[0].rot * Q::rot_z(3.0 * (t * 1.3 + w.o[i].pos.x).sin()); }
+				self.front = *q < 1.0;
+				let swing = (1.0 - *q * 8.0).max(0.0);
+				n[0].rot = n[0].rot * Q::rot_z(3.0 * swing * (t * 1.3 + w.o[i].pos.x).sin());
 			}
 			Tick::Boom { bits, unit } => for (i, &k) in bits.iter().enumerate() {
 				let d = Q::euler(i as f32 * 57.0, i as f32 * 101.0, 0.0) * V3::RIGHT;

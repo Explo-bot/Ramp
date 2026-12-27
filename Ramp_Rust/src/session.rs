@@ -14,7 +14,7 @@ const RPC: u8 = 5;
 const STATE: u8 = 6;
 const PING: u8 = 7;
 /// Da cambiare insieme ai messaggi o al livello: due giochi diversi non si capirebbero.
-const PROTOCOL: u32 = 0x5241_0001;
+const PROTOCOL: u32 = 0x5241_0002;
 const SEND_EVERY: f64 = 1.0 / 30.0;
 const REFRESH_EVERY: f64 = 1.0; // ogni tanto si rimanda tutto
 const TIMEOUT: f64 = 8.0;
@@ -126,6 +126,7 @@ impl Session {
 		self.pending.clear();
 		if !self.server { return Some(Note::Left(if was { "John left the game" } else { "Can't join the game" }.into())); }
 		if !was { return None; }
+		w.jack_left();
 		// quello che Jack aveva lanciato resta in gioco e passa a John
 		for i in 0..w.o.len() {
 			let Some(n) = w.o[i].net.as_mut().filter(|n| n.spawned && !n.mine) else { continue };
@@ -199,6 +200,7 @@ impl Session {
 	/// Accoglie Jack e gli manda la situazione corrente.
 	pub fn welcome(&mut self, w: &mut World) {
 		self.visits += 1;
+		w.jack_joined();
 		self.events.push(Pack::new(WELCOME).u32(self.visits).0);
 		self.ready = true;
 		let gone: Vec<u32> = w.o[..w.scene_count].iter().filter(|o| !o.alive).filter_map(|o| o.net.as_ref()).map(|n| n.id).filter(|&i| i != 0).collect();
