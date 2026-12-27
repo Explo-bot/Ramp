@@ -35,7 +35,7 @@ pub enum Out { Rpc(u32, Rpc), Spawn { id: u32, prefab: i32, at: V2 } }
 pub struct Rob { state: i32, prev: i32, vel: V2, prev_vel: f32, scale_x: f32, prev_scale: f32, t: f64, cry: f32, quake: f32, earth: V2, last: u32 }
 pub struct Cube { pub obj: usize, pub color: i32, pub x: i32, pub y: i32, origin: V2, pub on: bool }
 #[derive(Default)]
-pub struct Rc_ { pub act: bool, pub near: bool, pub opac: f32, pub ship: V2, pub user: Option<usize> }
+pub struct Rc_ { speed: f32, pub act: bool, pub near: bool, pub opac: f32, pub ship: V2, pub user: Option<usize> }
 
 /// Prefab creati durante la partita, in ordine di numero di rete.
 pub const PREFABS: [&str; 7] = ["Arrow", "Blue", "Green", "Red", "Yellow", "Grog Can", "Rock"];
@@ -613,10 +613,13 @@ impl World {
 			let d = p - self.o[self.i_ship].pos;
 			self.shift(self.i_ship, d);
 			if self.kinematic(self.i_laser) {
-				if self.input.jump { self.set_kinematic(self.i_laser, false); }
+				// il colpo dopo riparte dalla velocità di quello prima; sulla punta però sta fermo, se no si stacca dall'astronave
+				let v = std::mem::take(self.vel(self.i_laser)).y;
+				if v != 0.0 { self.rc.speed = v; }
+				if self.input.jump { self.set_kinematic(self.i_laser, false); self.vel(self.i_laser).y = self.rc.speed; }
 				self.set_pos(self.i_laser, p);
 			}
-			// la velocità resta da un colpo all'altro: senza un limite il missile usciva dal mondo e non tornava più
+			// senza un limite, colpo dopo colpo, il missile usciva dal mondo e non tornava più
 			let l = self.i_laser;
 			self.vel(l).y = self.vel(l).y.min(MISSILE);
 			if self.o[l].pos.y > 120.0 { self.set_kinematic(l, true); }
@@ -630,6 +633,7 @@ impl World {
 		self.rc.ship = v2(0.0, 56.0);
 		self.set_kinematic(self.i_laser, true);
 		*self.vel(self.i_laser) = V2::default();
+		self.rc.speed = 0.0;
 		self.o[self.i_rc].spr.as_mut().unwrap().on = !on;
 	}
 

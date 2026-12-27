@@ -58,5 +58,9 @@ Prove automatiche (regole, fisica e rete): `cargo test`
 | `menu.rs`, `controls.rs`, `audio.rs`, `app.rs` | menu, comandi, suoni, ciclo del gioco |
 | `web/` | pagina e JavaScript per il browser |
 | `android/` | attività Java, manifesto e immagini dell'APK |
+| `musica/` | programma (Node) che compone la musica del cabinato, «La banda storta», e altri due brani originali |
+
+La musica si rigenera con `node musica/componi.cjs 2 banda.wav`; con ffmpeg si convertono poi `assets/snd/sottofondo.ogg`
+(`-af volume=-6.7dB -b:a 84k`) e `web/snd/sottofondo.mp3` (`-af volume=-6.1dB -ac 1 -b:a 128k`).
 
 Librerie usate: miniquad (finestra e grafica), quad-snd (suoni PC e TV), gilrs (gamepad PC), fontdue (caratteri), png.

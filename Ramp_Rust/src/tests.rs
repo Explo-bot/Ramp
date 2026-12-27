@@ -362,6 +362,27 @@ fn missile_comes_back() {
 		}
 	}
 }
+/// Tra un colpo e l'altro il missile disegnato sta sulla punta dell'astronave, ferma o in movimento.
+#[test]
+fn missile_sticks_to_the_ship() {
+	let mut w = start();
+	w.debug = true;
+	w.update(FRAME, Input { digit: 3, ..NO });
+	run(&mut w, 1.0, NO);
+	w.gui.add_weapon(0);
+	run(&mut w, 0.1, Input { fire: true, ..NO });
+	assert!(w.gunning);
+	let mut seen = 0;
+	for n in 0..1500 {
+		let (shoot, side) = (n % 100 < 3, n / 100 % 4);
+		w.update(FRAME, Input { jump: shoot, left: side == 1, right: side == 2, ..NO });
+		if n % 100 < 90 || !w.kinematic(w.i_laser) { continue; }
+		seen += 1;
+		let d = w.draw_pos(w.i_laser) - w.draw_pos(w.i_ship);
+		assert!(d.len() < 0.01, "staccato di {d:?} al fotogramma {n}");
+	}
+	assert!(seen > 100, "{seen}");
+}
 
 // ---- rete: due mondi in questo stesso programma, collegati davvero attraverso la porta del gioco ----
 

@@ -110,7 +110,8 @@ diventa WebAssembly per il browser del telefono e un APK per Amazon Fire TV.
 - le casse scendono sempre in primo piano;
 - il paracadute delle casse si affloscia e si ripiega con un movimento continuo;
 - Jack può entrare dal telefono anche a partita cominciata: il codice QR resta sempre in basso a destra;
-- Jack c'è solo quando qualcuno lo comanda: compare sfumando e, se muore, svanisce e ricompare alla partenza.
+- Jack c'è solo quando qualcuno lo comanda: compare sfumando e, se muore, svanisce e ricompare alla partenza;
+- il cabinato suona una musica nuova, «La banda storta», composta apposta per il gioco.
 
 ![Il rompicapo dei cubi, con le istruzioni](docs/rust-cubi.jpg)
 
