@@ -224,7 +224,7 @@ impl App {
 			}
 		}
 	}
-	fn play(&mut self, me: usize) { if self.w.me == 0 { self.menu.clear(); self.w.play(me); } }
+	fn play(&mut self, me: usize) { if self.w.me == 0 { self.menu.clear(); self.w.debug = debug(); self.w.play(me); } }
 
 	fn network(&mut self) {
 		let now = self.time();
@@ -284,6 +284,9 @@ impl App {
 	fn tap(&mut self, x: f32, y: f32) { if let Some(a) = self.menu.click(&self.hud, v2(x, y)) { self.act(a); } }
 }
 
+/// Il programma è stato avviato con l'opzione debug: `debug`, `-debug`, `--debug` o `/debug`.
+fn debug() -> bool { !WEB && std::env::args().skip(1).any(|a| a.trim_start_matches(['-', '/']).eq_ignore_ascii_case("debug")) }
+
 #[cfg(not(target_arch = "wasm32"))]
 fn script() -> Option<Script> {
 	let args: Vec<String> = std::env::args().skip(1).collect();
@@ -312,6 +315,7 @@ impl App {
 				"spara" => s.input.fire = true,
 				"cambia" => s.input.switch = true,
 				"vai" => { let i = self.w.players[self.w.me.max(1) - 1].obj; self.w.set_pos(i, v2(n(1).unwrap(), n(2).unwrap())); }
+				"cifra" => { let k = DIGITS[n(1).unwrap() as usize - 1][0]; self.controls.key(k, true); self.controls.key(k, false); }
 				"arma" => self.w.gui.add_weapon(n(1).unwrap() as i32),
 				// fa cadere da quell'altezza la cassa più vicina a x
 				"cassa" => {
@@ -425,7 +429,7 @@ fn save(path: &str, w: u32, h: u32, px: &[u8]) {
 
 pub fn run() {
 	let conf = conf::Conf {
-		window_title: "Ramp!".into(), window_width: 1280, window_height: 720, high_dpi: true, sample_count: 4, icon: icon(),
+		window_title: if debug() { "Ramp! - debug" } else { "Ramp!" }.into(), window_width: 1280, window_height: 720, high_dpi: true, sample_count: 4, icon: icon(),
 		platform: conf::Platform { webgl_version: conf::WebGLVersion::WebGL2, swap_interval: Some(1), ..Default::default() },
 		..Default::default()
 	};

@@ -255,6 +255,65 @@ fn cubes_can_be_solved() {
 	println!("mosse minime {far:?}");
 }
 
+/// I tasti da 1 a 9 con l'opzione debug, e soltanto con quella.
+#[test]
+fn debug_keys() {
+	let key = |w: &mut World, digit: usize| { w.update(FRAME, Input { digit, ..NO }); };
+	let mut w = start();
+	let a = john(&w);
+	for n in 1..=9 { key(&mut w, n); }
+	run(&mut w, 0.2, NO);
+	assert!(john(&w) == a && w.gui.weapons.is_empty(), "senza opzione non fanno nulla");
+
+	w.debug = true;
+	for n in 5..=9 { key(&mut w, n); }
+	assert_eq!(w.gui.weapons.iter().map(|a| a.kind).collect::<Vec<_>>(), [2, 0, 1, 6, 4], "moneta, astronave, sasso, botte, ombrello");
+	for _ in 0..9 { key(&mut w, 5); }
+	assert_eq!(w.gui.weapons.len(), 8, "come con le casse, al massimo 8");
+
+	// i quattro posti, partendo ogni volta da un'altra situazione: a terra, in aria, per le scale, cadendo
+	let j = w.players[0].obj;
+	let spots = [v2(114.0, 66.0), v2(-46.0, 13.0), v2(-56.0, 60.0), v2(72.0, 86.0)];
+	for before in 0..4 {
+		for (n, spot) in spots.iter().enumerate() {
+			w.set_pos(j, v2(-32.0, -10.0));
+			match before {
+				1 => run(&mut w, 0.2, JUMP),
+				2 => run(&mut w, 0.5, UP),
+				3 => { w.set_pos(j, v2(12.0, 14.0)); run(&mut w, 0.4, NO); let p = john(&w); w.set_pos(w.i_rob, p); run(&mut w, 0.2, NO); assert_eq!(w.players[0].state, -1); }
+				_ => {}
+			}
+			key(&mut w, n + 1);
+			assert!((w.cam - john(&w)).len() < 3.0, "l'inquadratura lo segue subito");
+			run(&mut w, 1.0, NO);
+			println!("{before} tasto {} {:?} stato {} testo {:?}", n + 1, john(&w), w.players[0].state, w.gui.text);
+			assert!((john(&w).x - spot.x).abs() < 1.0 && (john(&w).y - spot.y).abs() < 3.0, "{:?}", john(&w));
+			assert!(!w.gui.text.contains("finished"));
+			if n == 0 { run(&mut w, 8.0, NO); }
+			assert_eq!(w.players[0].state, 0);
+			assert!(n != 1 || !w.players[0].pigging);
+		}
+	}
+	// dalla 2 un salto verso sinistra porta sotto tiro
+	key(&mut w, 2);
+	run(&mut w, 1.0, NO);
+	assert!(!w.players[0].pigging);
+	run(&mut w, 2.6, Input { left: true, jump: true, ..NO });
+	assert!(w.players[0].pigging && john(&w).x < -68.0 && john(&w).y > 16.0, "{:?}", john(&w));
+	// dalla 3 l'astronave parte subito, e i tasti funzionano anche mentre vola
+	while w.gui.weapon() != Some(0) { run(&mut w, 0.1, Input { switch: true, ..NO }); }
+	key(&mut w, 3);
+	run(&mut w, 1.0, NO);
+	run(&mut w, 0.2, Input { fire: true, ..NO });
+	assert!(w.gunning);
+	key(&mut w, 4);
+	run(&mut w, 1.0, NO);
+	assert!(!w.gunning && w.players[0].state == 0 && john(&w).x == 72.0);
+	// e la porta è a un passo
+	run(&mut w, 1.0, RIGHT);
+	assert!(w.gui.text.contains("John finished the level"), "{}", w.gui.text);
+}
+
 #[test]
 fn space_invaders() {
 	let mut w = start();

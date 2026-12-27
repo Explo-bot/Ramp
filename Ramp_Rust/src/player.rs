@@ -197,7 +197,7 @@ impl World {
 			}
 			if self.debug {
 				if input.overview { self.fixed_camera = !self.fixed_camera; }
-				if (1..=8).contains(&input.digit) { self.gui.add_weapon(input.digit as i32 - 1); }
+				self.cheat(k, input.digit);
 			}
 			if self.fixed_camera {
 				self.focus = v2(25.0, 27.0);
@@ -213,6 +213,34 @@ impl World {
 			let x = if self.players[k].laddered { round_even(p.x) } else { round_even(p.x * 8.0) / 8.0 };
 			if x != p.x { let s = self.o[i].stepped; self.set_pos(i, v2(x, p.y)); self.o[i].stepped = s; }
 		}
+	}
+	/// Tasti della modalità debug: da 1 a 4 portano il giocatore in un punto del livello, da 5 a 9 aggiungono un oggetto.
+	fn cheat(&mut self, k: usize, digit: usize) {
+		let door = self.o.iter().position(|o| matches!(o.kind, Kind::End)).unwrap();
+		match digit {
+			1 => self.teleport(k, self.o[self.i_pengo].pos + v2(0.0, 24.0)), // dove arriva la mongolfiera
+			2 => self.teleport(k, v2(-46.0, 18.0)), // l'ultima piattaforma fuori dal tiro di Mr Pig
+			3 => self.teleport(k, self.o[self.i_rc].pos), // il telecomando dell'astronave
+			4 => self.teleport(k, self.o[door].pos + v2(-8.0, -2.0)), // accanto: toccarla finisce il livello
+			5..=9 if self.gui.weapons.len() < 8 => self.gui.add_weapon([2, 0, 1, 6, 4][digit - 5]),
+			_ => {}
+		}
+	}
+	/// Sposta il giocatore interrompendo quello che stava facendo.
+	fn teleport(&mut self, k: usize, at: V2) {
+		self.set_gunning(k, false);
+		self.set_flying(k, false);
+		self.ignore(PLAYER, PLATFORM, false);
+		self.ignore(LADDER_GROUND, PLAYER, false);
+		let i = self.players[k].obj;
+		self.players[k].mode = Mode::None;
+		self.idle(k);
+		let p = &mut self.players[k];
+		(p.drunk, p.vx, p.vy) = (false, 0.0, 0.0);
+		self.order(k, BACK);
+		*self.vel(i) = V2::default();
+		self.set_pos(i, at);
+		self.cam = at; // anche l'inquadratura, che altrimenti lo rincorre
 	}
 	fn push_cube(&mut self, k: usize, i: Input) {
 		if self.players[k].cur && !(i.down || i.up || i.left || i.right) { self.players[k].cur = false; }
