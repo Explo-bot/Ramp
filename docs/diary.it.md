@@ -231,8 +231,6 @@ I numeri rimandano ai testi completi in fondo.
 
 **Ordine di lavoro.** Prima il motore dei quadri, poi le mappe, poi i modelli, infine le musiche. L'idea chiave è stata un giocatore automatico che finisce ogni quadro usando soltanto i tasti: se arriva alla porta, il quadro è risolvibile.
 
-**Interpretazione.** «Il vento tra i salici» era in elenco due volte: l'ho contato una.
-
 **Il vero costo.** Le musiche hanno più che raddoppiato le dimensioni: l'exe è passato da circa 9 a 21 MB.
 
 ## Passo 14. Insieme ma in quadri diversi
@@ -453,7 +451,6 @@ Testo dei prompt, con i soli errori di battitura corretti. Accanto al numero c'�
 > Il meraviglioso mago di Oz  
 > Le avventure di Pinocchio  
 > Il libro della giungla  
-> Il vento tra i salici  
 > La storia di Peter Coniglio  
 > Il vento tra i salici  
 > 20.000 leghe sotto i mari + Dalla Terra alla Luna  
