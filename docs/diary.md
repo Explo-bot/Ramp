@@ -231,8 +231,6 @@ The numbers refer to the full texts at the end.
 
 **Order of work.** First the level engine, then the maps, then the models, finally the tunes. The key idea was an automatic player that finishes every level using nothing but the keys: if it reaches the door, the level can be solved.
 
-**Interpretation.** "The Wind in the Willows" was listed twice: I counted it once.
-
 **The real cost.** The tunes more than doubled the size: the exe went from about 9 to 21 MB.
 
 ## Step 14. Together, but in different levels
@@ -453,7 +451,6 @@ English translation of the prompts, which were written in Italian; the original 
 > The Wonderful Wizard of Oz  
 > The Adventures of Pinocchio  
 > The Jungle Book  
-> The Wind in the Willows  
 > The Tale of Peter Rabbit  
 > The Wind in the Willows  
 > Twenty Thousand Leagues Under the Seas + From the Earth to the Moon  
