@@ -275,7 +275,7 @@ della versione in Rust; le due versioni Unity vanno costruite.
 Serve un Fire TV con **Fire OS** e OpenGL ES 3. I modelli con Vega OS non accettano APK, e i più vecchi, come il Fire TV
 Stick di seconda generazione, si fermano a OpenGL ES 2.
 
-> L'APK è una prima versione: è stato costruito e controllato sul PC, ma non ancora provato su un Fire TV.
+> Provato su un Fire TV Stick 4K Max con Fire OS 7: circa 45 fotogrammi al secondo in partita. Sul televisore non è ancora stato provato il controller Bluetooth.
 
 1. Sul Fire TV si apre *Impostazioni > La mia Fire TV > Opzioni sviluppatore*. Se la voce manca, compare premendo sette
    volte OK sul nome del dispositivo in *Informazioni*.

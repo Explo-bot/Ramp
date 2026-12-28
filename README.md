@@ -274,7 +274,7 @@ provided ready to use; the two Unity versions have to be built.
 You need a Fire TV with **Fire OS** and OpenGL ES 3. Models with Vega OS do not accept APKs, and the oldest ones, such as the
 second-generation Fire TV Stick, stop at OpenGL ES 2.
 
-> The APK is a first version: it was built and checked on a PC, but has not been tried on a Fire TV yet.
+> Tried on a Fire TV Stick 4K Max with Fire OS 7: about 45 frames per second while playing. Bluetooth controllers have not been tried on the TV yet.
 
 1. On the Fire TV open *Settings > My Fire TV > Developer options*. If the entry is missing, press OK seven times on the device
    name under *About* to make it appear.

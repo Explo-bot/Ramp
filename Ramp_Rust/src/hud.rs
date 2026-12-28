@@ -65,8 +65,8 @@ impl Hud {
 	/// Sul televisore, al posto del disegno della tastiera: tasti del telecomando e del controller.
 	fn remote(&mut self, r: &mut Renderer) {
 		let white = r.white();
-		let q = self.place(TOP_LEFT, [14.0, 206.0, 256.0, 168.0]);
-		self.image(white, q, hex(0xEFFFFF));
+		// la tabella è più lunga del disegno: la cornice continua fin sotto l'ultima riga
+		for (at, c) in [([10.0, 206.0, 264.0, 173.0], 0x800000), ([11.7, 206.0, 260.6, 171.3], 0xEFFFFF)] { let q = self.place(TOP_LEFT, at); self.image(white, q, hex(c)); }
 		let rows = [["", "Remote", "Controller"], ["Move", "Ring", "Stick"], ["Jump", "OK", "A"], ["Fire", "Forward", "X"], ["Switch", "Rewind", "Y"], ["Map", "Menu", "Start"], ["Exit", "Back", "Select"]];
 		for (i, row) in rows.iter().enumerate() {
 			for (s, x) in row.iter().zip([24.0, 98.0, 188.0]) {

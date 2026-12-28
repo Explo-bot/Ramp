@@ -4,6 +4,7 @@ use crate::image::Image;
 use crate::math::*;
 use crate::meshkit::{Mesh, MeshKit, Vertex};
 use crate::model::{Mat, Model, Shapes, TEXT_PX};
+use crate::web::TV;
 use fontdue::Font;
 use miniquad::*;
 use std::collections::HashMap;
@@ -13,7 +14,7 @@ const HEAD: &str = "#version 300 es\nprecision highp float;\nprecision highp sam
 #[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 const HEAD: &str = "#version 140\n";
 const WEB: bool = cfg!(target_arch = "wasm32");
-const MAP: u32 = if WEB || crate::web::TV { 1024 } else { 2048 };
+const MAP: u32 = if WEB || TV { 1024 } else { 2048 };
 
 const VERT: &str = "
 in vec3 a_pos; in vec3 a_n; in vec2 a_uv; in vec4 a_col;
@@ -35,12 +36,20 @@ in vec3 v_ws; in vec3 v_n; in vec2 v_uv; in vec4 v_col; in vec3 v_sh;
 uniform sampler2D t_base; uniform sampler2D t_shadow;
 uniform vec4 u_eye; uniform vec4 u_light; uniform vec4 u_tint; uniform vec4 u_params; uniform vec4 u_haze; uniform vec4 u_air;
 out vec4 o_col;
+#ifdef FAR
+float shadow() { return 1.0; }
+#else
 float shadow() {
 	if (v_sh.x <= 0.0 || v_sh.x >= 1.0 || v_sh.y <= 0.0 || v_sh.y >= 1.0 || v_sh.z >= 1.0) return 1.0;
 	float size = float(textureSize(t_shadow, 0).x);
 	vec2 p = v_sh.xy * size - 0.5;
 	vec2 b = floor(p), f = p - b;
 	float z = v_sh.z - 0.0006, sum = 0.0;
+#ifdef LIGHT
+	ivec2 q = ivec2(b);
+	vec4 s = step(vec4(z), vec4(texelFetch(t_shadow, q, 0).r, texelFetch(t_shadow, q + ivec2(1, 0), 0).r, texelFetch(t_shadow, q + ivec2(0, 1), 0).r, texelFetch(t_shadow, q + ivec2(1, 1), 0).r));
+	return mix(mix(s.x, s.y, f.x), mix(s.z, s.w, f.x), f.y);
+#else
 	for (int y = -1; y <= 2; y++) {
 		float wy = y == -1 ? 1.0 - f.y : y == 2 ? f.y : 1.0;
 		for (int x = -1; x <= 2; x++) {
@@ -49,8 +58,11 @@ float shadow() {
 		}
 	}
 	return sum / 9.0;
+#endif
 }
+#endif
 void main() {
+#ifdef HOLES
 	float alpha = u_tint.a;
 	if (alpha < 0.996) { // trasparenza a retino: non serve ordinare
 		ivec2 q = ivec2(gl_FragCoord.xy) & 3;
@@ -58,8 +70,11 @@ void main() {
 		int b = ((e & 1) << 3) | ((q.y & 1) << 2) | (((e >> 1) & 1) << 1) | ((q.y >> 1) & 1);
 		if (alpha < (float(b) + 0.5) / 16.0) discard;
 	}
+#endif
 	vec4 tex = texture(t_base, v_uv);
+#ifdef HOLES
 	if (u_params.z > 0.5 && tex.a < 0.5) discard;
+#endif
 	vec3 albedo = v_col.rgb * tex.rgb * u_tint.rgb;
 	vec3 n = normalize(v_n);
 	vec3 v = normalize(u_eye.xyz - v_ws);
@@ -116,7 +131,9 @@ struct Gpu { vb: BufferId, ib: BufferId, n: i32 }
 
 pub struct Renderer {
 	pub ctx: Box<dyn RenderingBackend>,
-	toon: [Pipeline; 2],
+	/// Prima quello che può avere buchi (scritte, dissolvenze), poi i pieni, poi il panorama. Sul televisore sono tre
+	/// programmi diversi: basta un `discard` scritto, anche mai eseguito, e la scheda disegna pure ciò che resta nascosto.
+	toon: [[Pipeline; 2]; 3],
 	cast: [Pipeline; 2],
 	flat: Pipeline,
 	meshes: Vec<Gpu>,
@@ -177,14 +194,15 @@ impl Renderer {
 			ctx.new_shader(ShaderSource::Glsl { vertex: &v, fragment: &f }, meta).expect("shader")
 		};
 		use UniformType::{Float4, Mat4};
-		let toon = shader(VERT, FRAG, &["t_base", "t_shadow"], &[("u_vp", Mat4), ("u_sun", Mat4), ("u_model", Mat4), ("u_nx", Float4), ("u_ny", Float4), ("u_nz", Float4), ("u_light", Float4), ("u_eye", Float4), ("u_tint", Float4), ("u_params", Float4), ("u_haze", Float4), ("u_air", Float4)]);
+		let mut toon = |kind: &str| shader(VERT, &format!("{kind}{FRAG}"), &["t_base", "t_shadow"], &[("u_vp", Mat4), ("u_sun", Mat4), ("u_model", Mat4), ("u_nx", Float4), ("u_ny", Float4), ("u_nz", Float4), ("u_light", Float4), ("u_eye", Float4), ("u_tint", Float4), ("u_params", Float4), ("u_haze", Float4), ("u_air", Float4)]);
+		let toon = if TV { ["#define HOLES\n#define LIGHT\n", "#define LIGHT\n", "#define FAR\n"].map(toon) } else { [toon("#define HOLES\n"); 3] };
 		let cast = shader(SHADOW_VERT, SHADOW_FRAG, &[], &[("u_sun", Mat4), ("u_model", Mat4)]);
 		let flat = shader(HUD_VERT, HUD_FRAG, &["t_base"], &[("u_size", Float4)]);
 		let v3d = [VertexAttribute::new("a_pos", VertexFormat::Float3), VertexAttribute::new("a_n", VertexFormat::Float3), VertexAttribute::new("a_uv", VertexFormat::Float2), VertexAttribute::new("a_col", VertexFormat::Byte4)];
 		let v2d = [VertexAttribute::new("a_pos", VertexFormat::Float2), VertexAttribute::new("a_uv", VertexFormat::Float2), VertexAttribute::new("a_col", VertexFormat::Float4)];
 		// un modello specchiato ha le facce al contrario: serve una coppia di pipeline
 		let mut pair = |s, bias| [FrontFaceOrder::Clockwise, FrontFaceOrder::CounterClockwise].map(|front_face_order| ctx.new_pipeline(&[BufferLayout::default()], &v3d, s, PipelineParams { cull_face: if bias { CullFace::Nothing } else { CullFace::Back }, front_face_order, depth_test: Comparison::LessOrEqual, depth_write: true, depth_write_offset: bias.then_some((1.5, 2.0)), ..Default::default() }));
-		let toon = pair(toon, false);
+		let toon = if TV { toon.map(|s| pair(s, false)) } else { [pair(toon[0], false); 3] };
 		let cast = pair(cast, true);
 		let over = BlendState::new(Equation::Add, BlendFactor::One, BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
 		let flat = ctx.new_pipeline(&[BufferLayout::default()], &v2d, flat, PipelineParams { color_blend: Some(over), ..Default::default() });
@@ -262,7 +280,7 @@ impl Renderer {
 		let planes = planes(&shot.vp);
 		let l = sun();
 		let light = [l.x, l.y, l.z, if shot.shadows { 0.06 } else { 0.0 }];
-		let mut side = usize::MAX;
+		let mut side = (usize::MAX, 0);
 		// chi sta in primo piano si disegna nello stesso punto ma con la profondità schiacciata verso chi guarda
 		let mut near = shot.vp;
 		for c in 0..4 { near.0[c * 4 + 2] = near.0[c * 4 + 2] * 0.1 - near.0[c * 4 + 3] * 0.9; }
@@ -272,7 +290,8 @@ impl Renderer {
 				if m.alpha < 0.03 || !visible(&planes, &n.world, &sh.list[id]) { continue; }
 				let (tex, glow, cut) = match &n.mat { Mat::Toon => (self.white, 0.0, 0.0), Mat::Glow => (self.white, 1.0, 0.0), Mat::Tex(t, g) => (self.texture(t), *g, 0.0), Mat::Text(s) => (self.words(s), 1.0, 1.0) };
 				let flip = (n.world.det() < 0.0) as usize;
-				if side != flip { self.ctx.apply_pipeline(&self.toon[flip]); side = flip; }
+				let kind = (cut < 0.5 && m.alpha >= 0.996) as usize;
+				if side != (kind, flip) { self.ctx.apply_pipeline(&self.toon[kind][flip]); side = (kind, flip); }
 				let c = n.world.cofactor();
 				let s = if flip == 1 { -1.0 } else { 1.0 };
 				let k = |v: V3| [v.x * s, v.y * s, v.z * s, 0.0];
@@ -339,7 +358,7 @@ impl Renderer {
 		self.models(&shot, models.iter(), sh);
 		// panorama per ultimo: gran parte è già coperta
 		let l = sun();
-		self.ctx.apply_pipeline(&self.toon[0]);
+		self.ctx.apply_pipeline(&self.toon[2][0]);
 		for i in 0..self.scenery.len() {
 			let i = self.scenery.len() - 1 - i;
 			let (id, [glow, haze], follow) = self.scenery[i];

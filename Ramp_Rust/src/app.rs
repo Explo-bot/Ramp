@@ -554,7 +554,7 @@ fn save(path: &str, w: u32, h: u32, px: &[u8]) {
 
 pub fn run() {
 	let conf = conf::Conf {
-		window_title: if debug() { "Ramp! - debug" } else { "Ramp!" }.into(), window_width: 1280, window_height: 720, high_dpi: true, sample_count: 4, icon: icon(),
+		window_title: if debug() { "Ramp! - debug" } else { "Ramp!" }.into(), window_width: 1280, window_height: 720, high_dpi: true, sample_count: if TV { 2 } else { 4 }, icon: icon(),
 		platform: conf::Platform { webgl_version: conf::WebGLVersion::WebGL2, swap_interval: Some(1), ..Default::default() },
 		..Default::default()
 	};
