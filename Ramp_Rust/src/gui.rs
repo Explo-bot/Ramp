@@ -41,6 +41,14 @@ impl Gui {
 		self.weapons.push(Weapon { kind, look: Look::Normal });
 		if self.weapons.len() == 1 { self.select(0); }
 	}
+	/// Un oggetto essenziale: resta in mano, pronto da usare.
+	pub fn take(&mut self, kind: i32) { self.add_weapon(kind); self.select(self.weapons.len() - 1); }
+	/// Butta via un oggetto qualsiasi.
+	pub fn drop(&mut self, i: usize) {
+		self.weapons.remove(i);
+		self.selected = None;
+		if !self.weapons.is_empty() { self.select(0); }
+	}
 	pub fn weapon(&self) -> Option<i32> { self.selected.and_then(|i| self.weapons.get(i)).map(|w| w.kind) }
 	fn select(&mut self, i: usize) {
 		if let Some(w) = self.selected.and_then(|s| self.weapons.get_mut(s)) { w.look = Look::Normal; }

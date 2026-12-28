@@ -97,6 +97,8 @@ pub struct World {
 	/// Con il debug: elenco dei tasti in sovraimpressione.
 	pub help: bool,
 	rob: Rob,
+	/// i due punti di svolta più lontani di Mr ROB
+	rob_road: (f32, f32),
 	pub cubes: Vec<Cube>,
 	rnd_cube: bool,
 	pub rc: Rc_,
@@ -129,6 +131,7 @@ impl World {
 			me: 0, role: Role::Menu, players: [Player::new(john, 1, o[john].pos), Player::new(jack, 2, o[jack].pos)], gui: Gui::default(), input: Input::default(), gunning: false,
 			rng: Rng(seed | 1), out: Vec::new(), linked: false, away: false, next_net: 0, sounds: Vec::new(), loops: [false, false, false, n == 0, n == 0], music_volume: 0.15,
 			cam: v2(67.37668, 83.38639), ortho: VIEW, focus: V2::default(), fixed_camera: false, map: false, zoom: 0.0, eye: v2(67.37668, 83.38639), aspect: 16.0 / 9.0, debug: false, help: false,
+			rob_road: o.iter().filter(|o| matches!(o.kind, Kind::Options(_))).fold((f32::MAX, f32::MIN), |r, o| (r.0.min(o.pos.x - 0.6), r.1.max(o.pos.x + 0.6))),
 			rob: Rob { state: 1, prev: 1, vel: v2(-2.0, 0.0), prev_vel: 2.5, scale_x: -0.9, prev_scale: 1.0, t: 0.0, cry: 0.0, quake: 0.0, earth: o[earth].pos, last: 0 },
 			cubes: Vec::new(), rnd_cube: false, rc: Rc_::default(), aliens: 20, pig_max: -1000.0, pig_arrow: 0, pig_acc: 0.0, arcade_near: false, arcade_opac: 0.0, ended: false, lib: lib.clone(), d, points0: 0,
 			birth: BIRTHS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
@@ -229,8 +232,7 @@ impl World {
 				Kind::Rob => {
 					let side = if self.o[i].scale.x < 0.0 { -1.0 } else { 1.0 };
 					let r = &mut self.rob;
-					(r.state, r.prev, r.vel.x, r.prev_vel, r.scale_x, r.prev_scale, r.quake, r.cry) = (1, 1, side * 2.5, side * 2.5, side, side, 0.0, 0.0);
-					falls = true;
+					(r.state, r.prev, r.vel.x, r.prev_vel, r.scale_x, r.prev_scale, r.quake, r.cry) = (1, 1, side * 2.5, side * 2.5, side, side, 0.0, 0.0); // cammina senza peso: se no cadrebbe dalla piattaforma
 				}
 				_ => {}
 			}
@@ -583,16 +585,17 @@ impl World {
 		let mut r = round_even(self.rng.range(0.0, 99.0)) as i32;
 		loop {
 			let old = r;
+			// una scelta con probabilità zero non deve capitare mai, neanche quando il caso dice proprio 0
 			r -= op[0];
-			if r <= 0 { (self.rob.prev_vel, self.rob.vel.x, self.rob.prev_scale, self.rob.scale_x, self.rob.prev, self.rob.state) = (-2.5, -2.5, -1.0, -1.0, 1, 1); return; }
+			if op[0] > 0 && r <= 0 { (self.rob.prev_vel, self.rob.vel.x, self.rob.prev_scale, self.rob.scale_x, self.rob.prev, self.rob.state) = (-2.5, -2.5, -1.0, -1.0, 1, 1); return; }
 			r -= op[1];
-			if r <= 0 { (self.rob.prev_vel, self.rob.vel.x, self.rob.prev_scale, self.rob.scale_x, self.rob.prev, self.rob.state) = (2.5, 2.5, 1.0, 1.0, 1, 1); return; }
+			if op[1] > 0 && r <= 0 { (self.rob.prev_vel, self.rob.vel.x, self.rob.prev_scale, self.rob.scale_x, self.rob.prev, self.rob.state) = (2.5, 2.5, 1.0, 1.0, 1, 1); return; }
 			r -= op[2];
-			if r <= 0 { return; }
+			if op[2] > 0 && r <= 0 { return; }
 			r -= op[3] + op[4];
-			if r <= 0 { (self.rob.vel.x, self.rob.scale_x, self.rob.state) = (0.0, 1.0, 3); return; }
+			if op[3] + op[4] > 0 && r <= 0 { (self.rob.vel.x, self.rob.scale_x, self.rob.state) = (0.0, 1.0, 3); return; }
 			r -= op[5];
-			if r <= 0 {
+			if op[5] > 0 && r <= 0 {
 				self.sound(Sfx::Roar, i, 24.33, 0.58);
 				self.rpc(i, Rpc::RobSound(0), To::Others);
 				self.rob.t = self.fixed;
@@ -620,6 +623,14 @@ impl World {
 				self.set_pos(self.i_earth, e);
 				self.o[self.i_earth].layer = EARTHQUAKE;
 			}
+		}
+		// e se un punto di svolta gli fosse sfuggito, ai capi della sua strada torna indietro lo stesso
+		let (a, b) = self.rob_road;
+		let x = self.o[i].pos.x;
+		let back = if x < a { 1.0 } else if x > b { -1.0 } else { 0.0 };
+		if back != 0.0 && self.rob.vel.x * back < 0.0 {
+			(self.rob.prev_vel, self.rob.vel.x, self.rob.prev_scale, self.rob.scale_x, self.rob.prev) = (2.5 * back, 2.5 * back, back, back, 1);
+			if self.rob.state == 0 { self.rob.state = 1; }
 		}
 		self.o[i].scale = v2(self.rob.scale_x, 0.9);
 		self.o[i].anim.as_mut().unwrap().value = self.rob.state;

@@ -86,7 +86,12 @@ Al primo avvio Windows chiede il permesso di usare la rete.
 
 I quadri sono undici: il primo è quello del 2014, gli altri dieci sono nuovi, ci sono solo nella versione in Rust e si ispirano a classici della letteratura per ragazzi e del fumetto.
 
-- Le casse ACME portano gli **oggetti che servono** per andare avanti, insieme ad altri del tutto inutili.
+- Il gioco si chiama Ramp!, e quindi **si sale**: si parte in basso a sinistra e la porta d'uscita è in alto a destra. In mezzo ci
+  sono rampe, scale, molle, venti, ascensori e piattaforme.
+- Per passare servono degli **oggetti**. Uno o due si trovano lungo la strada, su un piedistallo; quello decisivo è **chiuso in una
+  gabbia, che si apre vincendo il minigioco** del quadro. Le luci sopra la gabbia dicono a che punto si è.
+- Le casse ACME non portano nulla di indispensabile: cianfrusaglie e, ogni tanto, l'invulnerabilità.
+- In due il minigioco si gioca insieme, e quando la gabbia si apre c'è un oggetto per ciascuno.
 - Si passa al quadro seguente da una porta a tema, e **si perdono tutti gli oggetti**. La porta da cui si è entrati è sbarrata:
   indietro non si torna.
 - Chi muore sceglie se ripartire **da quel quadro** o **dall'inizio**.
@@ -107,9 +112,9 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 
 ![Il quadro 2 per intero](docs/quadro-2.jpg)
 
-*da Lewis Carroll.* Si salta da un libro all'altro tra funghi, tazze giganti, carte da gioco di guardia e teiere volanti, con lo Stregatto a fare da guida. In fondo aspetta la Regina di Cuori.
+*da Lewis Carroll.* Dai prati si sale di libro in libro, tra funghi, carte da gioco di guardia e teiere volanti, con lo Stregatto a fare da guida. La chiave è in alto, la porticina è più in là, e in cima alle rampe aspetta la Regina di Cuori.
 
-- **Minigioco**: dipingere di rosso tutte le rose: ognuna cambia anche le vicine.
+- **Minigioco**: dipingere di rosso tutte le rose: ognuna cambia anche le vicine. Si vince la mazza da croquet.
 - **Oggetti che servono**: chiave d'oro, mazza da croquet a forma di fenicottero.
 - **Musica**: un valzer un po' storto, da carillon.
 
@@ -117,9 +122,9 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 
 ![Il quadro 3 per intero](docs/quadro-3.jpg)
 
-*da J. M. Barrie.* Dalla spiaggia dell'Isola che non c'è alla nave dei pirati, passando sopra la laguna, il coccodrillo e la sirena. Con la polvere di fata si vola, ma solo per dodici secondi.
+*da J. M. Barrie.* Dalla spiaggia si vola fin sulla scogliera dell'Isola che non c'è, sopra la sirena, i gabbiani e le palle di cannone, e da lì si sale fino a Capitan Uncino. Con la polvere di fata si vola, ma solo per dodici secondi.
 
-- **Minigioco**: nessuno, qui si vola.
+- **Minigioco**: acchiappare tre volte Trilli, che si posa su una campanula e scappa verso un'altra. Si vince la polvere di fata.
 - **Oggetti che servono**: polvere di fata, sveglia (Capitan Uncino non la sopporta).
 - **Musica**: una giga da pirati.
 
@@ -127,9 +132,9 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 
 ![Il quadro 4 per intero](docs/quadro-4.jpg)
 
-*da L. Frank Baum.* La strada di mattoni gialli attraversa campi di papaveri, alberi che tirano mele e scimmie volanti. Il ciclone solleva chi ci entra, e la mongolfiera porta verso la Città di Smeraldo.
+*da L. Frank Baum.* La strada di mattoni gialli sale tra papaveri, mele lanciate dagli alberi e scimmie volanti. Passato il Boscaiolo di Latta, il ciclone solleva chi ci entra fino al prato dello Spaventapasseri; la Strega è ancora più su.
 
-- **Minigioco**: nessuno, ma c'è un ciclone da cavalcare.
+- **Minigioco**: le due brocche: con una da 5 galloni e una da 3 bisogna misurarne esattamente 4. Si vince il secchio d'acqua.
 - **Oggetti che servono**: oliatore per il Boscaiolo di Latta, secchio d'acqua per la Strega.
 - **Musica**: una passeggiata fischiettata.
 
@@ -137,19 +142,19 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 
 ![Il quadro 5 per intero](docs/quadro-5.jpg)
 
-*da Carlo Collodi.* Il teatro di Mangiafuoco, il Paese dei Balocchi, i ciuchini e infine il mare con le zattere. L'uscita è custodita dal Pescecane, qui in versione balena.
+*da Carlo Collodi.* Una scala porta alla passerella di cubi colorati, sospesa sull'acqua, dove il Gatto e la Volpe tengono banco. Poi il teatro di Mangiafuoco, i burattini appesi ai fili e, in cima, il Pescecane, qui in versione balena.
 
-- **Minigioco**: il gioco dei bicchieri del Gatto e la Volpe.
-- **Oggetti che servono**: moneta d'oro, pepe per far starnutire la balena.
+- **Minigioco**: il gioco dei bicchieri del Gatto e la Volpe. Si vince la moneta d'oro.
+- **Oggetti che servono**: moneta d'oro per Mangiafuoco, pepe per far starnutire la balena.
 - **Musica**: una tarantella col mandolino.
 
 ### 6. Il libro della giungla
 
 ![Il quadro 6 per intero](docs/quadro-6.jpg)
 
-*da Rudyard Kipling.* Liane, tronchi alla deriva sul fiume, serpenti, pipistrelli e un vecchio tempio invaso dal verde. Baloo dà i consigli, Shere Khan chiude la strada.
+*da Rudyard Kipling.* Si sale tra gli alberi in cerca di banane, poi al vecchio tempio, e da lì un tronco fa da ascensore verso le piattaforme più alte, tra serpenti, pipistrelli e noci di cocco. Baloo dà i consigli, Shere Khan chiude la strada.
 
-- **Minigioco**: ripetere senza errori il ritmo dei tamburi.
+- **Minigioco**: ripetere senza errori il ritmo dei tamburi. Si vince la torcia.
 - **Oggetti che servono**: banane per il Popolo delle Scimmie, torcia.
 - **Musica**: marimba e tamburi, a passo dondolante.
 
@@ -157,9 +162,9 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 
 ![Il quadro 7 per intero](docs/quadro-7.jpg)
 
-*da Kenneth Grahame.* Si parte in barca con Topo e si finisce nei guai con Rospo: prima la prigione, poi la sua automobile rossa. Le donnole hanno occupato Villa Rospo e vanno cacciate.
+*da Kenneth Grahame.* Prima la prigione, da cui si esce travestiti; poi l'automobile rossa di Rospo, lanciata su per una lunga rampa sopra il fiume; infine Villa Rospo, in alto, dove si sono installate le donnole.
 
-- **Minigioco**: la corsa in automobile, saltando carriole e pecore.
+- **Minigioco**: la corsa in automobile in salita, saltando carretti di foglie e pecore. Si vince il randello.
 - **Oggetti che servono**: cuffia da lavandaia, randello.
 - **Musica**: un ragtime con la trombetta.
 
@@ -167,9 +172,9 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 
 ![Il quadro 8 per intero](docs/quadro-8.jpg)
 
-*da Beatrix Potter.* Un orto pieno di carote, cavoli e vasi che cadono. Il gatto bianco fa la guardia al laghetto e lo spaventapasseri porta i vestiti di Peter.
+*da Beatrix Potter.* Un orto a terrazze, pieno di carote, cavoli e vasi che cadono. Il gatto bianco fa la guardia al cancello e, in cima, lo spaventapasseri aspetta la giacchetta di Peter.
 
-- **Minigioco**: un, due, tre, stella con il signor McGregor: fermi quando si volta.
+- **Minigioco**: un, due, tre, stella con il signor McGregor: cogliere quattro carote, fermi quando si volta. Si vince la giacchetta.
 - **Oggetti che servono**: pesce rosso, giacchetta blu.
 - **Musica**: una melodia pizzicata, in punta di piedi.
 
@@ -177,19 +182,19 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 
 ![Il quadro 9 per intero](docs/quadro-9.jpg)
 
-*da «Ventimila leghe sotto i mari» e «Dalla Terra alla Luna» di Jules Verne.* Due romanzi in un quadro solo. Prima il fondo del mare, con il Nautilus stretto da un calamaro gigante; poi il grande cannone; infine la Luna, dove si salta molto più in alto e cadono le meteore.
+*da «Ventimila leghe sotto i mari» e «Dalla Terra alla Luna» di Jules Verne.* Due romanzi in un quadro solo, uno sopra l'altro. Si parte dal fondo del mare, tra scogli, alghe e banchi di pesci, con il Nautilus e un calamaro gigante; si risale in superficie, dove una barca porta all'isola del grande cannone; e si arriva sulla Luna, dove si salta molto più in alto e cadono le meteore.
 
-- **Minigioco**: prendere la mira con il cannone e colpire la Luna.
-- **Oggetti che servono**: arpione, polvere da sparo.
+- **Minigioco**: prendere la mira con il cannone e colpire la Luna. Si vince la pietra di luna.
+- **Oggetti che servono**: arpione, polvere da sparo, pietra di luna per i Seleniti.
 - **Musica**: organo e bolle, una marcetta, poi lo spazio.
 
 ### 10. Il viaggio meraviglioso di Nils Holgersson
 
 ![Il quadro 10 per intero](docs/quadro-10.jpg)
 
-*da Selma Lagerlöf.* La Svezia sotto la neve, tra volpi, cornacchie e ghiaccioli. L'oca bianca porta in volo oltre il lago, e al castello di Glimminge ci sono i ratti neri da portare via.
+*da Selma Lagerlöf.* La Svezia sotto la neve, tra volpi, cornacchie e ghiaccioli. L'oca bianca porta in volo sopra il lago, sempre più su, fino alla Lapponia; e in cima, vicino al castello di Glimminge, ci sono i ratti neri da portare via.
 
-- **Minigioco**: il volo in groppa all'oca, tra campanili, aquile e temporali.
+- **Minigioco**: il volo in groppa all'oca, tra campanili, aquile e temporali. Si vince il flauto magico.
 - **Oggetti che servono**: granturco per l'oca, flauto magico.
 - **Musica**: una polska svedese col violino.
 
@@ -197,9 +202,9 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 
 ![Il quadro 11 per intero](docs/quadro-11.jpg)
 
-*da Winsor McCay.* L'ultimo quadro: funghi a molla, letti che camminano, lamponi giganti e case con le gambe. Con l'ombrello aperto ci si fa portare dal vento sopra l'abisso di nuvole, fino al palazzo di Re Morfeo. Superata la porta, Nemo precipita, piomba nel suo letto e si sveglia, come nell'ultima vignetta di ogni tavola.
+*da Winsor McCay.* L'ultimo quadro: funghi a molla, lamponi giganti e stelle marine volanti. Con l'ombrello aperto ci si fa portare dal vento su per l'abisso di nuvole, fino al palazzo di Re Morfeo. Superata la porta, Nemo precipita, piomba nel suo letto e si sveglia, come nell'ultima vignetta di ogni tavola.
 
-- **Minigioco**: nessuno, c'è l'abisso da attraversare.
+- **Minigioco**: acchiappare sei stelle cadenti. Si vince lo scettro di stelle.
 - **Oggetti che servono**: ombrello, scettro di stelle per il drago.
 - **Musica**: una ninna nanna che diventa parata.
 
@@ -248,7 +253,9 @@ Lo stesso codice diventa WebAssembly per il browser del telefono e un APK per Am
 - personaggi e oggetti hanno molti più particolari, muovono ginocchia, caviglie, ali e palpebre, e camminano senza scivolare;
 - chi incrocia John o Jack gli passa dietro, senza compenetrarlo;
 - il cabinato suona una musica nuova, «La banda storta», composta apposta per il gioco;
-- dopo il quadro del 2014 ce ne sono altri dieci, con personaggi, minigiochi e musiche diversi.
+- dopo il quadro del 2014 ce ne sono altri dieci, tutti in salita, con personaggi, minigiochi e musiche diversi;
+- John e Jack leggono le istruzioni dei cubi tenendo il foglio per i bordi, come si deve;
+- Mr ROB, arrivato in fondo alla sua piattaforma, torna sempre indietro.
 
 ![Il rompicapo dei cubi, con le istruzioni](docs/rust-cubi.jpg)
 

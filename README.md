@@ -85,7 +85,12 @@ On the first run Windows asks for permission to use the network.
 
 There are eleven levels: the first is the one from 2014, the other ten are new, exist only in the Rust version and are inspired by classics of children's literature and comics.
 
-- The ACME crates bring the **items you need** to move on, along with others that are completely useless.
+- The game is called Ramp!, so **you climb**: you start at the bottom left and the exit door is at the top right. In between there are
+  ramps, ladders, springs, winds, lifts and platforms.
+- To get through you need some **items**. One or two are found along the way, on a pedestal; the decisive one is **locked in a cage
+  that opens when you win the level's minigame**. The lights above the cage show how far along you are.
+- The ACME crates bring nothing essential: junk and, every now and then, invulnerability.
+- With two players the minigame is played together, and when the cage opens there is one item for each.
 - You move to the next level through a themed door, and **you lose all your items**. The door you came in from is barred:
   there is no going back.
 - Whoever dies chooses whether to restart **from that level** or **from the beginning**.
@@ -106,9 +111,9 @@ The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crate
 
 ![Level 2 in full](docs/quadro-2.jpg)
 
-*after Lewis Carroll.* You jump from book to book among mushrooms, giant cups, playing cards on guard and flying teapots, with the Cheshire Cat as your guide. The Queen of Hearts is waiting at the end.
+*after Lewis Carroll.* From the meadow you climb from book to book, among mushrooms, playing cards on guard and flying teapots, with the Cheshire Cat as your guide. The key is up high, the little door is further on, and the Queen of Hearts is waiting at the top of the ramps.
 
-- **Minigame**: paint all the roses red: each one also changes its neighbours.
+- **Minigame**: paint all the roses red: each one also changes its neighbours. You win the croquet mallet.
 - **Items you need**: golden key, flamingo croquet mallet.
 - **Music**: a slightly crooked music-box waltz.
 
@@ -116,9 +121,9 @@ The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crate
 
 ![Level 3 in full](docs/quadro-3.jpg)
 
-*after J. M. Barrie.* From the beach of Neverland to the pirate ship, passing over the lagoon, the crocodile and the mermaid. Fairy dust lets you fly, but only for twelve seconds.
+*after J. M. Barrie.* From the beach you fly up to the cliffs of Neverland, over the mermaid, the seagulls and the cannonballs, and from there you climb to Captain Hook. Fairy dust lets you fly, but only for twelve seconds.
 
-- **Minigame**: none, here you fly.
+- **Minigame**: catch Tinker Bell three times, as she rests on a bellflower and darts off to another. You win the fairy dust.
 - **Items you need**: fairy dust, alarm clock (Captain Hook can't stand it).
 - **Music**: a pirate jig.
 
@@ -126,9 +131,9 @@ The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crate
 
 ![Level 4 in full](docs/quadro-4.jpg)
 
-*after L. Frank Baum.* The yellow brick road runs through poppy fields, apple-throwing trees and flying monkeys. The cyclone lifts whoever steps into it, and the balloon heads for the Emerald City.
+*after L. Frank Baum.* The yellow brick road climbs among poppies, apples thrown by the trees and flying monkeys. Past the Tin Woodman, the cyclone lifts whoever steps into it up to the Scarecrow's meadow; the Witch is higher still.
 
-- **Minigame**: none, but there is a cyclone to ride.
+- **Minigame**: the two jugs: with one of 5 gallons and one of 3 you have to measure out exactly 4. You win the bucket of water.
 - **Items you need**: oil can for the Tin Woodman, bucket of water for the Witch.
 - **Music**: a whistled stroll.
 
@@ -136,19 +141,19 @@ The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crate
 
 ![Level 5 in full](docs/quadro-5.jpg)
 
-*after Carlo Collodi.* Mangiafuoco's puppet theatre, the Land of Toys, the little donkeys and finally the sea with its rafts. The way out is guarded by the Terrible Dogfish, here in whale form.
+*after Carlo Collodi.* A ladder leads to the walkway of coloured cubes hanging over the water, where the Fox and the Cat run their game. Then come Mangiafuoco's theatre, the puppets on their strings and, at the top, the Terrible Dogfish, here in whale form.
 
-- **Minigame**: the Fox and the Cat's shell game.
-- **Items you need**: gold coin, pepper to make the whale sneeze.
+- **Minigame**: the Fox and the Cat's shell game. You win the gold coin.
+- **Items you need**: gold coin for Mangiafuoco, pepper to make the whale sneeze.
 - **Music**: a tarantella with a mandolin.
 
 ### 6. The Jungle Book
 
 ![Level 6 in full](docs/quadro-6.jpg)
 
-*after Rudyard Kipling.* Vines, logs drifting down the river, snakes, bats and an old temple overrun by greenery. Baloo gives advice, Shere Khan blocks the way.
+*after Rudyard Kipling.* You climb the trees looking for bananas, then up to the old temple, and from there a log works as a lift to the highest platforms, among snakes, bats and coconuts. Baloo gives advice, Shere Khan blocks the way.
 
-- **Minigame**: repeat the rhythm of the drums without a mistake.
+- **Minigame**: repeat the rhythm of the drums without a mistake. You win the torch.
 - **Items you need**: bananas for the Monkey-People, torch.
 - **Music**: marimba and drums, at a swaying pace.
 
@@ -156,9 +161,9 @@ The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crate
 
 ![Level 7 in full](docs/quadro-7.jpg)
 
-*after Kenneth Grahame.* You set off by boat with Rat and end up in trouble with Toad: first the prison, then his red motor car. The weasels have taken over Toad Hall and must be thrown out.
+*after Kenneth Grahame.* First the prison, which you leave in disguise; then Toad's red motor car, racing up a long ramp over the river; finally Toad Hall, high above, where the weasels have moved in.
 
-- **Minigame**: the motor car ride, jumping over wheelbarrows and sheep.
+- **Minigame**: the uphill motor car ride, jumping over leaf carts and sheep. You win the cudgel.
 - **Items you need**: washerwoman's bonnet, cudgel.
 - **Music**: a ragtime with a little trumpet.
 
@@ -166,9 +171,9 @@ The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crate
 
 ![Level 8 in full](docs/quadro-8.jpg)
 
-*after Beatrix Potter.* A vegetable garden full of carrots, cabbages and falling pots. The white cat guards the pond and the scarecrow is wearing Peter's clothes.
+*after Beatrix Potter.* A terraced vegetable garden, full of carrots, cabbages and falling pots. The white cat guards the way in and, at the top, the scarecrow is waiting for Peter's jacket.
 
-- **Minigame**: red light, green light with Mr. McGregor: freeze when he turns around.
+- **Minigame**: red light, green light with Mr. McGregor: pull up four carrots, and freeze when he turns around. You win the jacket.
 - **Items you need**: goldfish, blue jacket.
 - **Music**: a plucked melody, on tiptoe.
 
@@ -176,29 +181,29 @@ The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crate
 
 ![Level 9 in full](docs/quadro-9.jpg)
 
-*after "Twenty Thousand Leagues Under the Seas" and "From the Earth to the Moon" by Jules Verne.* Two novels in a single level. First the bottom of the sea, with the Nautilus in the grip of a giant squid; then the great cannon; finally the Moon, where you jump much higher and meteors fall.
+*after "Twenty Thousand Leagues Under the Seas" and "From the Earth to the Moon" by Jules Verne.* Two novels in a single level, one on top of the other. You start from the bottom of the sea, among rocks, seaweed and shoals of fish, with the Nautilus and a giant squid; you rise to the surface, where a boat takes you to the island of the great cannon; and you reach the Moon, where you jump much higher and meteors fall.
 
-- **Minigame**: aim the cannon and hit the Moon.
-- **Items you need**: harpoon, gunpowder.
+- **Minigame**: aim the cannon and hit the Moon. You win the moonstone.
+- **Items you need**: harpoon, gunpowder, moonstone for the Selenites.
 - **Music**: organ and bubbles, a little march, then outer space.
 
 ### 10. The Wonderful Adventures of Nils
 
 ![Level 10 in full](docs/quadro-10.jpg)
 
-*after Selma Lagerlöf.* Sweden under the snow, among foxes, crows and icicles. The white goose flies you across the lake, and at Glimminge castle there are the black rats to lead away.
+*after Selma Lagerlöf.* Sweden under the snow, among foxes, crows and icicles. The white goose flies you over the lake, higher and higher, up to Lapland; and at the top, near Glimminge castle, there are the black rats to lead away.
 
-- **Minigame**: the flight on the goose's back, among bell towers, eagles and storms.
-- **Items you need**: corn for the goose, magic flute.
+- **Minigame**: the flight on the goose's back, among bell towers, eagles and storms. You win the magic pipe.
+- **Items you need**: corn for the goose, magic pipe.
 - **Music**: a Swedish polska on the fiddle.
 
 ### 11. Little Nemo in Slumberland
 
 ![Level 11 in full](docs/quadro-11.jpg)
 
-*after Winsor McCay.* The last level: springy mushrooms, walking beds, giant raspberries and houses with legs. With your umbrella open the wind carries you over the abyss of clouds, all the way to King Morpheus's palace. Once through the door, Nemo plummets, crashes into his bed and wakes up, as in the last panel of every page.
+*after Winsor McCay.* The last level: springy mushrooms, giant raspberries and flying starfish. With your umbrella open the wind carries you up over the abyss of clouds, all the way to King Morpheus's palace. Once through the door, Nemo plummets, crashes into his bed and wakes up, as in the last panel of every page.
 
-- **Minigame**: none, there is the abyss to cross.
+- **Minigame**: catch six falling stars. You win the star sceptre.
 - **Items you need**: umbrella, star sceptre for the dragon.
 - **Music**: a lullaby that turns into a parade.
 
@@ -247,7 +252,9 @@ It is also the most polished one. Compared with the other two:
 - characters and objects have many more details, move knees, ankles, wings and eyelids, and walk without sliding;
 - whoever crosses paths with John or Jack passes behind them, without clipping through them;
 - the arcade cabinet plays a new tune, "La banda storta", composed for this game;
-- after the 2014 level there are ten more, with different characters, minigames and music.
+- after the 2014 level there are ten more, all of them uphill, with different characters, minigames and music;
+- John and Jack read the instructions for the cubes holding the sheet by its edges, as they should;
+- Mr ROB always turns back when he reaches the end of his platform.
 
 ![The cube puzzle, with its instructions](docs/rust-cubi.jpg)
 

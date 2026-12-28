@@ -20,6 +20,8 @@ Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
   chiude il gioco. Il gioco intanto si ferma, tranne quando Jack è nello stesso quadro. Dal menu, Esc chiude il gioco.
 - **I quadri** sono undici: quello del 2014 e altri dieci ispirati ai libri. Passando la porta si perdono gli oggetti, ma non i
   punti, e non si torna indietro. In due, chi passa la porta porta con sé anche l'altro, se è nello stesso quadro.
+- **Ogni quadro nuovo sale** da sinistra in basso alla porta in alto a destra. Gli oggetti indispensabili si trovano sui piedistalli
+  lungo la strada o in una gabbia, che si apre vincendo il minigioco; le casse ACME portano solo cianfrusaglie e invulnerabilità.
 - **Chi muore** sceglie: `R` riparte dal quadro in cui si trova, `N` dall'inizio. In due la scelta vale solo per chi è morto:
   se torna all'inizio, l'altro resta nel quadro in cui era arrivato e continua da lì. Si può quindi giocare in due quadri
   diversi; quando chi è rimasto indietro raggiunge l'altro, si ritrovano nella stessa partita.
@@ -64,7 +66,7 @@ Prove automatiche (regole, fisica e rete): `cargo test`
 | `world.rs`, `player.rs`, `physics.rs`, `gui.rs` | regole e fisica, con gli stessi tempi e le stesse misure di Unity |
 | `data.rs`, `assets/` | livello e animazioni esportati da Unity, immagini, suoni |
 | `meshkit.rs`, `props.rs`, `scenery.rs`, `body.rs`, `factory.rs`, `model.rs` | i modelli 3D, costruiti dal programma |
-| `stage.rs`, `maps.rs` | i quadri dal secondo in poi: le regole e le mappe, scritte come testo |
+| `stage.rs`, `maps.rs` | i quadri dal secondo in poi: le regole e le mappe, scritte come testo (in `maps.rs` c'è la spiegazione dei comandi) |
 | `toys.rs`, `cast.rs`, `sets.rs`, `detail.rs`, `dreams.rs` | i loro modelli: oggetti, personaggi, varchi e scene, particolari, sfondi |
 | `gait.rs` | il passo di chi cammina: il piede a terra non scivola, ginocchia e caviglie lo seguono |
 | `tests.rs`, `explorer.rs` | le prove; `explorer.rs` è un giocatore automatico che finisce ogni quadro con i comandi veri |

@@ -26,16 +26,16 @@ pub const UMBRELLA: i32 = 4;
 pub const KEY: i32 = 8;
 pub const DUST: i32 = 10;
 /// Nomi degli oggetti nelle mappe, nell'ordine dei loro numeri; i primi otto sono quelli del primo quadro.
-pub const ITEMS: [&str; 26] = ["starship", "rock", "coin", "grog", "umbrella", "star", "barrel", "bomb", "key", "flamingo", "dust", "clock", "bucket", "oilcan", "pepper", "torch", "banana", "bonnet", "cudgel", "goldfish", "jacket", "harpoon", "powder", "flute", "corn", "sceptre"];
+pub const ITEMS: [&str; 27] = ["starship", "rock", "coin", "grog", "umbrella", "star", "barrel", "bomb", "key", "flamingo", "dust", "clock", "bucket", "oilcan", "pepper", "torch", "banana", "bonnet", "cudgel", "goldfish", "jacket", "harpoon", "powder", "flute", "corn", "sceptre", "moonstone"];
 /// Come si chiamano sullo schermo.
-pub const LABELS: [&str; 26] = ["Spaceship", "Stone", "Coin", "Grog can", "Umbrella", "Invulnerability", "Barrel", "Bomb", "Golden key", "Flamingo mallet", "Fairy dust", "Alarm clock", "Bucket of water", "Oil can", "Pepper", "Red Flower", "Bananas", "Washerwoman's bonnet", "Cudgel", "Goldfish", "Blue jacket", "Harpoon", "Gunpowder", "Pipe", "Corn", "Star sceptre"];
+pub const LABELS: [&str; 27] = ["Spaceship", "Stone", "Coin", "Grog can", "Umbrella", "Invulnerability", "Barrel", "Bomb", "Golden key", "Flamingo mallet", "Fairy dust", "Alarm clock", "Bucket of water", "Oil can", "Pepper", "Red Flower", "Bananas", "Washerwoman's bonnet", "Cudgel", "Goldfish", "Blue jacket", "Harpoon", "Gunpowder", "Pipe", "Corn", "Star sceptre", "Moonstone"];
 
 /// Movimenti che dipendono solo dal tempo.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Path {
 	#[default] Rest,
 	/// avanti e indietro fino a x
-	Walk(f32, f32, f32),
+	Walk(f32, f32, f32, f32),
 	/// un otto coricato: larghezza, altezza, periodo
 	Fly(f32, f32, f32, f32),
 	/// salta, poi riposa
@@ -53,11 +53,11 @@ impl Path {
 		let turn = |period: f32, phase: f32| (((t + phase as f64) / period as f64).fract() as f32) * PI * 2.0;
 		match *self {
 			Path::Rest => (home, 1.0, true),
-			Path::Walk(to, speed, phase) => {
+			Path::Walk(to, speed, phase, rise) => {
 				let d = to - home.x;
 				let u = ((t + phase as f64) * speed as f64 / d.abs() as f64).rem_euclid(2.0) as f32;
 				let k = if u < 1.0 { u } else { 2.0 - u };
-				(home + v2(d * k, 0.0), if u < 1.0 { sign(d) } else { -sign(d) }, true)
+				(home + v2(d, rise) * k, if u < 1.0 { sign(d) } else { -sign(d) }, true)
 			}
 			Path::Fly(dx, dy, period, phase) => { let a = turn(period, phase); (home + v2(dx * a.sin(), dy * (2.0 * a).sin()), if a.cos() >= 0.0 { sign(dx) } else { -sign(dx) }, true) }
 			Path::Hop(h, period, phase) => (home + v2(0.0, h * turn(period, phase).sin().max(0.0)), 1.0, true),
@@ -73,18 +73,17 @@ impl Path {
 
 /// Il minigioco del quadro: al massimo uno.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
-pub enum Game { #[default] None, Roses, Echo, Cups, Statues, Car, Cannon, Goose }
+pub enum Game { #[default] None, Roses, Fairy, Jugs, Cups, Echo, Car, Carrots, Cannon, Goose, Stars }
+/// Le tappe di un quadro, nell'ordine in cui la mappa le elenca: servono al giocatore automatico.
+#[cfg(test)]
+#[derive(Clone, Copy, Debug)]
+pub enum Step { Via(V2), Obj(usize), Play(V2), Cross(i32, V2) }
 
 /// Zona con regole sue: gravità e forza del salto, o vento che solleva (solo con l'ombrello, se richiesto).
 #[derive(Clone, Copy, Debug)]
 pub struct Zone { pub a: V2, pub b: V2, pub gravity: f32, pub jump: f32, pub wind: f32, pub umbrella: bool }
 
 /// Lo stato del quadro.
-impl Dream {
-	/// La prossima cassa contiene di sicuro quello che serve (per le prove).
-	#[cfg(test)]
-	pub fn sure(&mut self) { self.misses = 9; }
-}
 #[derive(Clone, Default)]
 pub struct Dream {
 	/// 0 è il quadro originale
@@ -97,8 +96,13 @@ pub struct Dream {
 	/// oggetti che qui servono, nell'ordine in cui si incontrano, e quelli che non servono
 	pub needs: Vec<i32>,
 	pub junk: Vec<i32>,
-	/// oggetti che servono solo prima di una certa x
-	pub until: Vec<(i32, f32)>,
+	/// rampe su cui si cammina: da sinistra a destra
+	pub ramps: Vec<(V2, V2)>,
+	/// i lumi fra cui vola Trilli, e il cielo da cui cadono le stelle
+	pub posts: Vec<V2>,
+	pub sky: (V2, V2),
+	#[cfg(test)]
+	pub route: Vec<Step>,
 	/// posti dove portano i tasti della modalità debug
 	pub places: Vec<(&'static str, V2)>,
 	/// quando si attraversa la porta
@@ -106,13 +110,12 @@ pub struct Dream {
 	/// il giocatore è morto e deve scegliere da dove ripartire
 	pub dead: bool,
 	pub hint: Option<(Rc<str>, &'static str)>,
-	/// tratto da passare senza farsi vedere
-	pub watch: (f32, f32),
+	/// tratto da passare senza farsi vedere: da x a x, e a che altezza
+	pub watch: (f32, f32, f32),
 	pub begin: V2,
-	misses: i32,
 	tick: i32,
 	near: Option<usize>,
-	caught_at: f64,
+	pub caught_at: f64,
 	pub width: f32,
 	pub top: f32,
 }
@@ -136,7 +139,7 @@ const REVEAL: f64 = 1.8;
 /// Il giardiniere: periodo, quando comincia a voltarsi, quando guarda.
 pub const WATCH: (f64, f64, f64) = (6.4, 3.4, 4.1);
 /// Il cannone: velocità del proiettile e sua gravità.
-const BLAST: f32 = 62.0;
+const BLAST: f32 = 72.0;
 const FALL: f32 = 26.0;
 pub const MOON: f32 = 13.0;
 
@@ -177,7 +180,7 @@ pub fn build(lib: &Library, n: usize) -> (Vec<Obj>, Dream) {
 		for (s, w) in [("room", 60.0), ("bed", 20.0), ("nemo", 6.0)] { o.push(thing(s, s, v2(0.0, 0.0), v2(w, w), DEFAULT, Kind::Still)); }
 		return finish(lib, o, d);
 	}
-	for line in MAPS[n - 1].map.lines() {
+	for line in crate::maps::map(n).lines() {
 		let line = line.trim();
 		if line.is_empty() || line.starts_with('#') { continue; }
 		let (line, words) = line.split_once('"').unwrap_or((line, ""));
@@ -189,7 +192,7 @@ pub fn build(lib: &Library, n: usize) -> (Vec<Obj>, Dream) {
 			let f = |k: usize| f(i + k);
 			match w.get(i).copied() {
 				None => Path::Rest,
-				Some("walk") => Path::Walk(f(1) + ZERO.x, f(2), f(3)),
+				Some("walk") => Path::Walk(f(1) + ZERO.x, f(2), f(3), f(4)),
 				Some("fly") => Path::Fly(f(1), f(2), f(3), f(4)),
 				Some("hop") => Path::Hop(f(1), f(2), f(3)),
 				Some("swing") => Path::Swing(f(1), f(2), f(3), f(4)),
@@ -208,16 +211,26 @@ pub fn build(lib: &Library, n: usize) -> (Vec<Obj>, Dream) {
 			"size" => {
 				(d.width, d.top) = (f(1), f(2));
 				// ai lati e in alto non si esce
-				for (x0, x1, y0, y1) in [(-6.0, 0.0, -30.0, 160.0), (f(1), f(1) + 6.0, -30.0, 160.0), (-6.0, f(1) + 6.0, f(2), f(2) + 6.0)] { let mut q = block(x0, x1, y0, y1, "nulla", GROUND_BASE); q.spr = None; o.push(q); }
+				for (x0, x1, y0, y1) in [(-6.0, 0.0, -30.0, 200.0), (f(1), f(1) + 6.0, -30.0, 200.0), (-6.0, f(1) + 6.0, f(2), f(2) + 6.0)] { let mut q = block(x0, x1, y0, y1, "nulla", GROUND_BASE); q.spr = None; o.push(q); }
 			}
 			"start" => { d.begin = v2(f(1), f(2) + FEET) + ZERO; for k in [1, 2] { let p = d.begin + v2(if k == 1 { 0.0 } else { 7.0 }, 0.0); (o[k].pos, o[k].before) = (p, p); if let Some(n) = &mut o[k].net { (n.from, n.to) = (p, p); } } }
 			"needs" => d.needs = w[1..].iter().map(|s| item(s)).collect(),
-			"until" => d.until.push((item(w[1]), f(2) + ZERO.x)),
+			// quello che cambia solo per il giocatore automatico: per dove si passa, dove si risolve il gioco, che cosa si usa per arrivare fin lì
+			"via" | "play" | "cross" => {
+				#[cfg(test)]
+				d.route.push(match w[0] { "via" => Step::Via(v2(f(1), f(2))), "play" => Step::Play(v2(f(1), f(2))), _ => Step::Cross(item(w[1]), v2(f(2), f(3))) });
+			}
 			"junk" => d.junk = w[1..].iter().map(|s| item(s)).collect(),
-			"game" => d.game = match w[1] { "roses" => Game::Roses, "echo" => Game::Echo, "cups" => Game::Cups, "statues" => Game::Statues, "car" => Game::Car, "cannon" => Game::Cannon, "goose" => Game::Goose, g => panic!("gioco {g}") },
+			"game" => d.game = match w[1] { "roses" => Game::Roses, "fairy" => Game::Fairy, "jugs" => Game::Jugs, "echo" => Game::Echo, "cups" => Game::Cups, "carrots" => Game::Carrots, "stars" => Game::Stars, "car" => Game::Car, "cannon" => Game::Cannon, "goose" => Game::Goose, g => panic!("gioco {g}") },
 			"place" => d.places.push((words, v2(f(1), f(2) + FEET) + ZERO)),
 			// terreno, piattaforma, muro
-			"ground" => o.push(block(f(1), f(2), f(3) - 26.0, f(3), "ground", GROUND_BASE)),
+			"ground" => o.push(block(f(1), f(2), f(3) - if w.len() > 4 { f(4) } else { 26.0 }, f(3), "ground", GROUND_BASE)),
+			// rampa: x0 quota0 x1 quota1, da sinistra a destra; ci si cammina sopra e ci si salta attraverso da sotto
+			"ramp" => {
+				let (a, b) = (v2(f(1), f(2)) + ZERO, v2(f(3), f(4)) + ZERO);
+				d.ramps.push((a, b));
+				o.push(thing("ramp", "ramp", (a + b) * 0.5, b - a, DEFAULT, Kind::Still));
+			}
 			"p" => o.push(block(f(1), f(2), f(3) - 2.0, f(3), "plat", PLATFORM)),
 			"wall" => o.push(block(f(1), f(2), f(3), f(4), "wall", GROUND_BASE)),
 			// barriera invisibile
@@ -229,6 +242,7 @@ pub fn build(lib: &Library, n: usize) -> (Vec<Obj>, Dream) {
 				q.hits.push(hit(v2(0.0, -4.0), v2(x1 - x0 - 1.0, 4.0), true));
 				o.push(q);
 			}
+			"surface" => o.push(thing("surface", "surface", v2((f(1) + f(2)) / 2.0, f(3)) + ZERO, v2(f(2) - f(1), 1.0), DEFAULT, Kind::Still)),
 			// piattaforma mobile: x0 x1 quota movimento
 			"lift" => {
 				let mut q = block(f(1), f(2), f(3) - 2.0, f(3), w[4], PLATFORM);
@@ -265,6 +279,8 @@ pub fn build(lib: &Library, n: usize) -> (Vec<Obj>, Dream) {
 			"gate" | "helper" => {
 				let at = v2(f(2), f(3)) + ZERO;
 				let need = if w[6] == "game" { -1 } else { item(w[6]) };
+				#[cfg(test)]
+				d.route.push(Step::Obj(o.len()));
 				let mut q = thing(w[1], w[1], at, v2(f(4), f(5)), GROUND_BASE, Kind::Gate { need, open: 0.0, words });
 				q.net = net(at, false);
 				if w[0] == "gate" { q.hits.push(hit(v2(0.0, f(5) / 2.0), v2(f(4), f(5)), false)); }
@@ -275,6 +291,15 @@ pub fn build(lib: &Library, n: usize) -> (Vec<Obj>, Dream) {
 					o.push(q);
 				}
 			}
+			// l'oggetto che serve: posato da qualche parte, o chiuso in gabbia finché non si vince il minigioco
+			"find" | "prize" => {
+				#[cfg(test)]
+				d.route.push(Step::Obj(o.len()));
+				let i = item(w[1]);
+				o.push(thing("prize", &format!("item{i}"), v2(f(2), f(3)) + ZERO, v2(5.0, 6.0), DEFAULT, Kind::Prize { item: i, caged: w[0] == "prize", words }));
+			}
+			"fairy" => { let at = v2(f(1), f(2)) + ZERO; if d.posts.is_empty() { o.push(thing("toy", "fairy", at, v2(4.0, 4.0), DEFAULT, Kind::Toy(0))); } d.posts.push(at); o.push(thing("fairylamp", "fairylamp", at, v2(1.0, 1.0), DEFAULT, Kind::Still)); }
+			"sky" => { d.sky = (v2(f(1), f(3)) + ZERO, v2(f(2), f(4)) + ZERO); for i in 0..SHOWER.len() { o.push(thing("toy", "fallingstar", d.sky.1, v2(4.0, 4.0), DEFAULT, Kind::Toy(i as i32))); } }
 			"npc" => { let at = v2(f(2), f(3)) + ZERO; o.push(thing(w[1], w[1], at, v2(6.0, 9.0), DEFAULT, Kind::Npc(words))); }
 			// arredo: modello x quota profondità grandezza
 			"deco" => {
@@ -298,12 +323,22 @@ pub fn build(lib: &Library, n: usize) -> (Vec<Obj>, Dream) {
 			}
 			// pezzi dei minigiochi
 			"panel" => { let at = v2(f(3), f(4)) + ZERO; let mut q = thing("panel", w[1], at, v2(5.0, 5.0), DEFAULT, Kind::Panel(f(2) as i32, words)); q.body = body(false, 0.0); o.push(q); }
-			"watch" => { d.watch = (f(1) + ZERO.x, f(2) + ZERO.x); o.push(thing("watcher", w[5], v2(f(3), f(4)) + ZERO, v2(6.0, 12.0), DEFAULT, Kind::Watcher)); }
+			"watch" => { d.watch = (f(1) + ZERO.x, f(2) + ZERO.x, f(4) + ZERO.y + FEET); o.push(thing("watcher", w[5], v2(f(3), f(4)) + ZERO, v2(6.0, 12.0), DEFAULT, Kind::Watcher)); }
 			// mezzo: modello x quota arrivo-x arrivo-quota
-			"ride" => { let at = v2(f(2), f(3)) + ZERO; o.push(thing("ride", w[1], at, v2(9.0, 7.0), DEFAULT, Kind::Ride { home: at, goal: v2(f(4), f(5)) + ZERO, air: w[1] == "goose" })); }
-			"cannon" => { let at = v2(f(1), f(2)) + ZERO; o.push(thing("cannon", "cannon", at, v2(8.0, 8.0), DEFAULT, Kind::Cannon { moon: v2(f(3), f(4)) + ZERO, land: v2(f(5), f(6) + FEET) + ZERO })); o.push(thing("moon", "moon", v2(f(3), f(4)) + ZERO, v2(20.0, 20.0), DEFAULT, Kind::Still)); }
+			"ride" => {
+				#[cfg(test)]
+				d.route.push(Step::Obj(o.len()));
+				let at = v2(f(2), f(3)) + ZERO; o.push(thing("ride", w[1], at, v2(9.0, 7.0), DEFAULT, Kind::Ride { home: at, goal: v2(f(4), f(5)) + ZERO, air: w[1] == "goose" }));
+			}
+			"cannon" => {
+				#[cfg(test)]
+				d.route.push(Step::Obj(o.len()));
+				let at = v2(f(1), f(2)) + ZERO; o.push(thing("cannon", "cannon", at, v2(8.0, 8.0), DEFAULT, Kind::Cannon { moon: v2(f(3), f(4)) + ZERO, land: v2(f(5), f(6) + FEET) + ZERO })); o.push(thing("moon", "moon", v2(f(3), f(4)) + ZERO, v2(20.0, 20.0), DEFAULT, Kind::Still));
+			}
 			"back" => { let at = v2(f(1), f(2)) + ZERO; o.push(thing("back", "back", at, v2(8.0, 12.0), DEFAULT, Kind::Npc("This door is locked: there is no way back."))); }
 			"door" => {
+				#[cfg(test)]
+				d.route.push(Step::Obj(o.len()));
 				let at = v2(f(1), f(2)) + ZERO;
 				let mut q = thing("Door", "door", at, v2(8.0, 12.0), 22, Kind::End);
 				q.hits.push(hit(v2(0.0, 5.0), v2(4.0, 9.0), true));
@@ -380,6 +415,49 @@ pub fn cup_lift(d: &Dream, i: usize) -> f32 {
 	if i == cups_coin(d) { up(t, LOOK) } else { 0.0 }
 }
 fn cups_ready(d: &Dream) -> bool { d.vars[C] == 0 && d.clock - d.vars[B] as f64 / 100.0 > LOOK + SWAP * SWAPS as f64 }
+/// Trilli resta un poco su un lume e poi vola al successivo; presa, scappa subito.
+const STAY: f64 = 2.4;
+const DART: f64 = 1.1;
+pub fn fairy_at(d: &Dream) -> V2 {
+	let n = d.posts.len() as i64;
+	let t = d.clock - d.vars[B] as f64 / 100.0;
+	let k = (t / (STAY + DART)).floor();
+	let post = |s: i64| d.posts[(d.vars[C] as i64 + s * d.vars[D].max(1) as i64).rem_euclid(n) as usize];
+	let e = (((t - k * (STAY + DART) - STAY) / DART).clamp(0.0, 1.0)) as f32;
+	let e = e * e * (3.0 - 2.0 * e);
+	let c = d.clock as f32;
+	post(k as i64).lerp(post(k as i64 + 1), e) + v2(0.7 * (c * 3.1).sin(), 5.0 + 0.6 * (c * 4.3).sin() + 5.0 * (e * PI).sin())
+}
+/// Le stelle cadenti: ogni quanto parte ciascuna. In fondo alla caduta riposano un momento.
+const SHOWER: [f64; 3] = [3.4, 4.1, 4.9];
+/// A che caduta è la stella, dov'è e se si vede.
+pub fn star_at(d: &Dream, i: usize) -> (i32, V2, bool) {
+	let u = d.clock / SHOWER[i];
+	let lap = u.floor();
+	let q = ((u - lap) * 1.12) as f32;
+	let x = Rng((lap as u64 * 31 + i as u64 * 7 + d.vars[C] as u64 * 101).wrapping_mul(0x9E37_79B9) + 1).unit();
+	let lap = lap as i32 & 1023;
+	let (a, b) = d.sky;
+	(lap, v2(lerp(a.x + 2.0, b.x - 2.0, x), lerp(b.y, a.y, q)), q < 1.0 && d.vars[D] >> (10 * i) & 1023 != lap && d.vars[B] != 0 && d.vars[SOLVED] == 0)
+}
+const STARS: i32 = 6;
+/// Le due brocche: quanta acqua tengono, e quanta ne vuole il secchio.
+pub const JUGS: (i32, i32) = (5, 3);
+const GALLONS: i32 = 4;
+const CARROTS: i32 = 4;
+/// Quanto manca a vincere il minigioco: fatti e in tutto.
+pub fn progress(d: &Dream) -> (i32, i32) {
+	let v = &d.vars;
+	let (a, b) = match d.game {
+		Game::Roses => (v[A].count_ones() as i32, ROSES),
+		Game::Fairy => (v[A], 3),
+		Game::Echo => (if v[C] > ECHO.0 { 1 } else { 0 }, 2),
+		Game::Carrots => (v[A].count_ones() as i32, CARROTS),
+		Game::Stars => (v[A], STARS),
+		_ => (0, 1),
+	};
+	(if v[SOLVED] != 0 { b } else { a.min(b) }, b)
+}
 /// Il giardiniere: 0 lavora, 1 si sta voltando, 2 guarda.
 pub fn watching(d: &Dream) -> u32 { let t = d.clock.rem_euclid(WATCH.0); if t > WATCH.2 { 2 } else if t > WATCH.1 { 1 } else { 0 } }
 /// L'alzo del cannone in gradi, avanti e indietro.
@@ -418,6 +496,15 @@ impl World {
 		self.d.clock += STEP as f64;
 		let t = self.d.clock;
 		for i in 0..self.o.len() {
+			if let Kind::Toy(k) = self.o[i].kind {
+				let (at, on) = if self.d.game == Game::Fairy { (fairy_at(&self.d), true) } else { let s = star_at(&self.d, k as usize); (s.1, s.2) };
+				let o = &mut self.o[i];
+				if (at - o.pos).len() > 6.0 { o.before = at; o.stepped = false; } else { o.stepped = true; }
+				if at.x != o.pos.x { o.scale.x = sign(at.x - o.pos.x); }
+				o.pos = at;
+				o.spr.as_mut().unwrap().on = on;
+				continue;
+			}
 			let (path, home, solid) = match self.o[i].kind { Kind::Mover { path, home, solid } => (path, home, solid), Kind::Hurdle { path, home } => (path, home, false), _ => continue };
 			let (to, dir, seen) = path.at(home, t);
 			let o = &mut self.o[i];
@@ -451,6 +538,12 @@ impl World {
 				(d.vars[A], d.vars[B], d.vars[C], d.vars[D]) = (seq, now + 200, ECHO.0, 0);
 				self.share();
 			}
+			Game::Fairy if d.vars[D] == 0 => {
+				let n = d.posts.len() as f32;
+				(d.vars[B], d.vars[C], d.vars[D]) = (now, (self.rng.unit() * n) as i32, 1 + (self.rng.unit() * (n - 1.0)) as i32);
+				self.share();
+			}
+			Game::Stars if d.vars[B] == 0 => { (d.vars[B], d.vars[C], d.vars[D]) = (1, 1 + (self.rng.unit() * 9999.0) as i32, 0x3FFF_FFFF); self.share(); }
 			// se nessuno risponde la sequenza si ripete
 			Game::Echo if now - d.vars[B] > (d.vars[C] as f64 * FLASH * 100.0) as i32 + 1200 => { (d.vars[B], d.vars[D]) = (now + 60, 0); self.share(); }
 			Game::Cups if d.vars[A] == 0 || (d.vars[C] > 0 && now - d.vars[D] > (REVEAL * 100.0) as i32) => {
@@ -489,7 +582,46 @@ impl World {
 				(d.vars[C], d.vars[D]) = (cup as i32 + 1, now);
 				self.share();
 			}
-			Game::Car => self.solved(),
+			// i salti di Trilli sono contati, così la stessa presa non vale due volte
+			Game::Fairy if i == d.vars[A] => {
+				let n = d.posts.len() as i32;
+				let k = ((d.clock - d.vars[B] as f64 / 100.0) / (STAY + DART)).floor() as i32;
+				let here = (d.vars[C] + k * d.vars[D]).rem_euclid(n);
+				(d.vars[A], d.vars[B], d.vars[C], d.vars[D]) = (i + 1, now - (STAY * 100.0) as i32, here, 1 + (self.rng.unit() * (n - 1) as f32) as i32);
+				let done = d.vars[A] == 3;
+				self.share();
+				if done { self.solved(); }
+			}
+			Game::Jugs => {
+				let (big, small) = (d.vars[A], d.vars[B]);
+				(d.vars[A], d.vars[B]) = match i {
+					0 => (if big == JUGS.0 { 0 } else { JUGS.0 }, small),
+					1 => (big, if small == JUGS.1 { 0 } else { JUGS.1 }),
+					2 => { let q = big.min(JUGS.1 - small); (big - q, small + q) }
+					_ => { let q = small.min(JUGS.0 - big); (big + q, small - q) }
+				};
+				let done = d.vars[A] == GALLONS;
+				self.share();
+				if done { self.solved(); }
+			}
+			Game::Carrots if (0..CARROTS).contains(&i) => {
+				d.vars[A] |= 1 << i;
+				let done = d.vars[A] == (1 << CARROTS) - 1;
+				self.share();
+				if done { self.solved(); }
+			}
+			// la mossa dice quale stella e quale caduta
+			Game::Stars => {
+				let s = (i & 3) as usize;
+				let (lap, _, on) = star_at(d, s);
+				if s >= SHOWER.len() || !on || (lap - (i >> 2)) & 1023 > 1 { return; }
+				d.vars[D] = d.vars[D] & !(1023 << (10 * s)) | lap << (10 * s);
+				d.vars[A] += 1;
+				let done = d.vars[A] >= STARS;
+				self.share();
+				if done { self.solved(); }
+			}
+			Game::Car | Game::Goose | Game::Cannon => self.solved(),
 			_ => {}
 		}
 	}
@@ -530,6 +662,11 @@ impl World {
 				Kind::Gate { open, .. } if open > 0.0 => {
 					let k = ((self.now - open) / 1.8) as f32;
 					if k >= 1.0 { self.o[i].spr.as_mut().unwrap().on = false; } else { self.o[i].spr.as_mut().unwrap().alpha = (2.0 - 2.0 * k).min(1.0); }
+				}
+				Kind::Prize { item, caged, .. } => {
+					let s = self.offered(item, caged);
+					self.o[i].spr.as_mut().unwrap().on = s > 0;
+					if s == 1 && far.x.abs() < 6.0 && far.y.abs() < 9.0 && near.is_none_or(|n| far.x.abs() < n.0) && !self.o[i].words().is_empty() { near = Some((far.x.abs(), i)); }
 				}
 				Kind::Gate { .. } | Kind::Npc(_) | Kind::Panel(..) | Kind::Cannon { .. } | Kind::Ride { .. } if far.y.abs() < 9.0 => {
 					// un poco più lontano dai varchi, che non si possono attraversare
@@ -586,19 +723,57 @@ impl World {
 		self.puzzled(k);
 		true
 	}
-	/// Che cosa c'è in una cassa: spesso quello che serve al prossimo varco, e dopo due delusioni di sicuro.
+	/// Che cosa c'è in una cassa: cianfrusaglie, o un poco di invulnerabilità. Quello che serve per andare avanti non viene dal cielo.
 	pub fn crate_gift(&mut self) -> i32 {
-		let has = |w: &World, n: i32| w.gui.weapons.iter().any(|g| g.kind == n);
-		let x = self.o[self.players[self.me.max(1) - 1].obj].pos.x;
-		let wanted = self.d.needs.iter().copied().find(|&n| !has(self, n) && match self.d.until.iter().find(|u| u.0 == n) {
-			Some(u) => x < u.1,
-			None => self.o.iter().any(|o| matches!(o.kind, Kind::Gate { need, open: 0.0, .. } if need == n)),
-		});
-		if let Some(n) = wanted { if self.d.misses >= 2 || self.rng.unit() < 0.45 { self.d.misses = 0; return n; } }
-		self.d.misses += 1;
-		if self.rng.unit() < 0.12 { return 5; }
+		if self.rng.unit() < 0.4 { return 5; }
 		let i = (self.rng.unit() * self.d.junk.len() as f32) as usize;
 		self.d.junk[i.min(self.d.junk.len() - 1)]
+	}
+	/// Un oggetto essenziale per chi gioca qui: 0 non c'è (lo ha già, o non serve più), 1 è ancora in gabbia, 2 si può prendere.
+	pub fn offered(&self, item: i32, caged: bool) -> u8 {
+		let k = self.me.max(1) - 1;
+		if self.gui.weapons.iter().any(|w| w.kind == item) || self.players[k].power.is_some_and(|p| p.0 == item) { return 0; }
+		let mut gates = self.o.iter().filter_map(|o| if let Kind::Gate { need, open, .. } = o.kind { (need == item).then_some(open) } else { None }).peekable();
+		if gates.peek().is_some() && gates.all(|t| t > 0.0) { return 0; }
+		if caged && self.d.vars[SOLVED] == 0 { 1 } else { 2 }
+	}
+	/// Quello che si prende toccandolo: gli oggetti essenziali, Trilli, le stelle.
+	fn touch(&mut self, k: usize) {
+		let p = self.o[self.players[k].obj].pos;
+		if self.players[k].state < 0 { return; }
+		for i in 0..self.o.len() {
+			match self.o[i].kind {
+				Kind::Prize { item, caged, .. } => {
+					let far = self.o[i].pos + v2(0.0, FEET) - p;
+					if far.x.abs() > 4.6 || far.y.abs() > 6.0 || self.offered(item, caged) != 2 { continue; }
+					// a mani piene si lascia una cianfrusaglia
+					if self.gui.weapons.len() >= 8 { if let Some(j) = self.gui.weapons.iter().position(|w| !self.d.needs.contains(&w.kind)) { self.gui.drop(j); } }
+					self.gui.take(item);
+					self.sound(Sfx::DrinkBoom, i, 30.0, 0.5);
+					self.gui.fading(LABELS[item as usize], 1.8, self.now);
+				}
+				Kind::Toy(s) => {
+					let far = self.o[i].pos - p;
+					if self.d.vars[SOLVED] != 0 || far.x.abs() > 5.0 || far.y.abs() > 6.0 || self.now < self.d.caught_at || !self.o[i].spr.as_ref().unwrap().on { continue; }
+					let code = if self.d.game == Game::Fairy { self.d.vars[A] } else { s | star_at(&self.d, s as usize).0 << 2 };
+					self.d.caught_at = self.now + 0.4;
+					self.sound(Sfx::Ice, i, 30.0, 0.8);
+					self.rpc(self.d.director, Rpc::Act(code), To::Server);
+				}
+				_ => {}
+			}
+		}
+	}
+	/// La rampa sotto i piedi: a che quota è, e quanto sale andando a destra. Conta il piede più alto.
+	pub fn slope(&self, p: V2) -> Option<(f32, f32)> {
+		self.d.ramps.iter().find_map(|&(a, b)| {
+			if p.x < a.x - 3.0 || p.x > b.x + 3.0 { return None; }
+			let m = (b.y - a.y) / (b.x - a.x);
+			let x = p.x + 3.0 * sign(m);
+			let y = a.y + (x.clamp(a.x, b.x) - a.x) * m;
+			let over = p.y - FEET - y;
+			(over > -1.7 && over < 0.75).then_some((y, if x > a.x && x < b.x { m } else { 0.0 }))
+		})
 	}
 	/// Contatti con gli oggetti nuovi, dalla parte del giocatore.
 	pub fn dream_enter(&mut self, k: usize, b: usize) {
@@ -619,22 +794,28 @@ impl World {
 		let i = self.players[k].obj;
 		let input = self.input;
 		let p = self.o[i].pos;
+		self.touch(k);
 		match self.players[k].trip {
 			Trip::No => {}
 			Trip::Ride { obj, mut vy } => {
 				let Kind::Ride { home, goal, air } = self.o[obj].kind else { return false };
-				let base = home.y + FEET;
+				// la strada (o la rotta) può salire
+				let (a, b) = self.d.ramps.iter().copied().find(|r| !air && r.0.x > home.x && r.1.x < goal.x).unwrap_or((home, goal));
+				let along = |x: f32| lerp(a.y, b.y, ((x - a.x) / (b.x - a.x)).clamp(0.0, 1.0)) + FEET;
+				let base = along(p.x);
 				let mut q = p;
 				if air {
 					q.x += 17.0 * STEP;
 					vy = toward(vy, if input.up || input.jump { 17.0 } else if input.down { -17.0 } else { 0.0 }, 70.0 * STEP);
-					q.y = (q.y + vy * STEP).clamp(base - 2.0, base + 40.0);
+					q.y = (q.y + vy * STEP).clamp(base - 4.0, base + 34.0);
 				} else {
 					q.x += 26.0 * STEP;
-					if q.y <= base + 0.01 && input.jump { vy = 27.0; }
+					if q.y <= base + 0.05 && input.jump { vy = 27.0; }
 					vy -= if input.jump && vy > 0.0 { 42.0 } else { 75.0 } * STEP;
-					q.y = (q.y + vy * STEP).max(base);
-					if q.y == base { vy = 0.0; }
+					let up = q.y - base;
+					let base = along(q.x);
+					q.y = base + (up + vy * STEP).max(0.0);
+					if q.y <= base + 0.05 { vy = 0.0; }
 				}
 				self.players[k].trip = Trip::Ride { obj, vy };
 				self.shift(i, q - p);
@@ -644,9 +825,10 @@ impl World {
 					self.sound(Sfx::Explosion, i, 20.0, 0.7);
 					self.gui.fading("Crash!\nTry again", 1.6, self.now);
 					self.trip_over(k, home + v2(-9.0, FEET));
-				} else if q.x >= goal.x {
-					if !air { self.rpc(self.d.director, Rpc::Act(0), To::Server); }
-					self.trip_over(k, goal + v2(0.0, FEET));
+				} else {
+					// il casello si alza mentre si arriva
+					if q.x >= goal.x - 20.0 && self.d.vars[SOLVED] == 0 { self.rpc(self.d.director, Rpc::Act(0), To::Server); }
+					if q.x >= goal.x { self.trip_over(k, goal + v2(0.0, FEET)); }
 				}
 				return true;
 			}
@@ -670,7 +852,7 @@ impl World {
 				let q = from + vel * t - v2(0.0, FALL * t * t / 2.0);
 				self.shift(i, q - p);
 				self.players[k].trip = Trip::Shot { obj, from, vel, t };
-				if (q - moon).len() < MOON { self.trip_over(k, land); }
+				if (q - moon).len() < MOON { self.rpc(self.d.director, Rpc::Act(0), To::Server); self.trip_over(k, land); }
 				else if q.y < from.y - 4.0 {
 					self.gui.fading("Missed the Moon!\nTry again", 1.8, self.now);
 					let at = self.o[obj].pos;
@@ -681,13 +863,13 @@ impl World {
 		}
 		if self.players[k].state >= 0 {
 			// passare di soppiatto: chi si muove mentre il giardiniere guarda torna indietro
-			let (a, b) = self.d.watch;
-			if a < b && p.x > a && p.x < b && watching(&self.d) == 2 && self.d.clock.rem_euclid(WATCH.0) > WATCH.2 + 0.3 && (input.left || input.right || input.jump) && !self.players[k].inv {
+			let (a, b, y) = self.d.watch;
+			if a < b && self.d.vars[SOLVED] == 0 && p.x > a && p.x < b && (p.y - y).abs() < 14.0 && watching(&self.d) == 2 && self.d.clock.rem_euclid(WATCH.0) > WATCH.2 + 0.3 && (input.left || input.right || input.jump || input.down) && !self.players[k].inv {
 				if self.now > self.d.caught_at {
 					self.d.caught_at = self.now + 1.0;
 					self.sound(Sfx::Roar, i, 30.0, 0.7);
 					self.gui.fading("Stop thief!", 1.6, self.now);
-					self.trip_over(k, v2(a - 6.0, self.d.begin.y));
+					self.trip_over(k, v2(a - 6.0, y));
 				}
 				return false;
 			}
@@ -727,6 +909,6 @@ pub fn rose(i: i32) -> i32 { (1 << i | if i > 0 { 1 << (i - 1) } else { 0 } | 1 
 
 impl Obj {
 	pub fn words(&self) -> &'static str {
-		match self.kind { Kind::Npc(w) | Kind::Panel(_, w) => w, Kind::Gate { words, open: 0.0, .. } => words, Kind::Ride { air: true, .. } => "Press DOWN to climb on the goose's back, then UP and DOWN to fly.", Kind::Ride { .. } => "Press DOWN to get in the car, then JUMP over everything!", Kind::Cannon { .. } => "Press DOWN to get in. JUMP fires: aim at the Moon!", _ => "" }
+		match self.kind { Kind::Npc(w) | Kind::Panel(_, w) | Kind::Prize { words: w, .. } => w, Kind::Gate { words, open: 0.0, .. } => words, Kind::Ride { air: true, .. } => "Press DOWN to climb on the goose's back, then UP and DOWN to fly.", Kind::Ride { .. } => "Press DOWN to get in the car, then JUMP over everything!", Kind::Cannon { .. } => "Press DOWN to get in. JUMP fires: aim at the Moon!", _ => "" }
 	}
 }

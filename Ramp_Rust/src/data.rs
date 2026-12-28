@@ -66,6 +66,8 @@ pub enum Kind {
 	Panel(i32, &'static str),
 	Ride { home: V2, goal: V2, air: bool },
 	Cannon { moon: V2, land: V2 },
+	Prize { item: i32, caged: bool, words: &'static str },
+	Toy(i32),
 }
 
 #[derive(Clone, Debug, Default)]

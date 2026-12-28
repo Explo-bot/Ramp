@@ -23,7 +23,7 @@ const WHERE: u8 = 8;
 const FOLLOW: u8 = 9;
 const POINTS: u8 = 10;
 /// Da cambiare insieme ai messaggi o al livello: due giochi diversi non si capirebbero.
-const PROTOCOL: u32 = 0x5241_0005;
+const PROTOCOL: u32 = 0x5241_0006;
 const SEND_EVERY: f64 = 1.0 / 30.0;
 const REFRESH_EVERY: f64 = 1.0; // ogni tanto si rimanda tutto
 const TIMEOUT: f64 = 8.0;

@@ -9,6 +9,8 @@ const GROUND: u32 = 8946432;
 const LADDERS: u32 = 53248;
 const QUAKE: u32 = 1 << EARTHQUAKE;
 const CLIMB: f32 = 4.0;
+/// Nei quadri dopo il primo si sale molto: le scale si fanno di buon passo.
+const CLIMB_FAST: f32 = 9.0;
 const SPEED: f32 = 20.0;
 const JUMP_X: f32 = 10.0;
 const JUMP_Y: f32 = 400.0;
@@ -140,6 +142,14 @@ impl World {
 		let mut grounded = self.area_hits(v2(pos.x - 3.0, pos.y + FOOT - 0.1), v2(pos.x + 3.0, pos.y + FOOT), GROUND);
 		let lift = self.carried(pos);
 		if let Some(v) = lift { grounded |= self.vel(i).y <= v.y + 0.5; }
+		// sulle rampe i piedi seguono la pendenza
+		let mut slant = None;
+		if self.dream() && self.players[k].power.is_none_or(|p| p.0 == UMBRELLA) && !matches!(self.players[k].mode, Mode::Falling | Mode::Falled | Mode::Gone | Mode::Climbing) && (self.players[k].mode != Mode::Jumping || self.vel(i).y <= 0.0) {
+			if let Some((y, m)) = self.slope(pos) {
+				if !grounded || m != 0.0 { slant = Some(m); self.set_pos(i, v2(pos.x, y + 4.01)); self.o[i].stepped = true; }
+				grounded = true;
+			}
+		}
 		let (laddered, top) = (on_ladder(self, pos.y + FOOT), on_ladder(self, pos.y));
 		(self.players[k].grounded, self.players[k].laddered, self.players[k].top) = (grounded, laddered, top);
 		if (self.players[k].mode == Mode::Climbing || grounded) && !self.players[k].inv && self.point_hits(pos, QUAKE) { self.falling(k); }
@@ -194,11 +204,15 @@ impl World {
 			if !input.jump || self.players[k].vy < 0.0 { force.y = -JUMP_Y / 40.0 * zone.gravity; }
 		} else {
 			if (laddered && input.down && !top) || (top && input.up && !laddered) { self.climbing(k); }
-			if (!laddered && input.down && top) || (!top && input.up && laddered) { self.idle(k); }
+			if (!laddered && input.down && top) || (!top && input.up && laddered) {
+				if self.dream() && self.players[k].mode == Mode::Climbing { self.players[k].vy = 0.0; } // di corsa non si salta via dalla cima
+				self.idle(k);
+			}
 		}
 		if self.players[k].mode == Mode::Climbing {
+			let climb = if self.dream() { CLIMB_FAST } else { CLIMB };
 			let p = &mut self.players[k];
-			if input.up { (p.vy, p.state) = (CLIMB, 3); } else if input.down { (p.vy, p.state) = (-CLIMB, 3); } else if p.state != 4 { (p.vy, p.state) = (0.0, 4); }
+			if input.up { (p.vy, p.state) = (climb, 3); } else if input.down { (p.vy, p.state) = (-climb, 3); } else if p.state != 4 { (p.vy, p.state) = (0.0, 4); }
 		} else {
 			let dir = if input.left { -1 } else if input.right { 1 } else { 0 };
 			self.players[k].dir = dir;
@@ -220,6 +234,13 @@ impl World {
 			p.vx = p.vx.clamp(-AIR, AIR);
 			if wind { p.vy = toward(p.vy, zone.wind, 60.0 * STEP); }
 			if umbrella { p.vy = p.vy.max(-5.0); if !grounded { p.state = 17; } }
+			if let (Some(m), Mode::Standing | Mode::Walking) = (slant, p.mode) {
+				let to = v2(p.vx, p.vx * m);
+				*self.vel(i) = to;
+				self.o[i].body.as_mut().unwrap().gravity = 0.0;
+				self.o[i].scale.x = self.players[k].scale_x;
+				return;
+			}
 			// la piattaforma mobile porta con sé chi ci sta sopra
 			if let (Some(v), Mode::Standing | Mode::Walking) = (lift, p.mode) {
 				let to = v2(p.vx + v.x, v.y);

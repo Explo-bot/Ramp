@@ -54,7 +54,7 @@ impl View {
 	pub fn draw(&mut self, w: &World, dt: f32) {
 		let dt = dt.min(0.1);
 		if self.birth != w.birth { self.reset(w); }
-		let place = crate::sets::place(w.d.n, w.cam.x - crate::stage::ZERO.x);
+		let place = crate::sets::place(w.d.n, w.cam.y - crate::stage::ZERO.y, w.ortho > 60.0);
 		if place != self.place { self.place = place; self.r.panorama(place, &mut self.sh); }
 		self.t += dt;
 		self.slot.resize(w.o.len(), usize::MAX);

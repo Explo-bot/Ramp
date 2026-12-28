@@ -134,28 +134,55 @@ fn land7(k: &mut MeshKit) {
 	for i in to(0.0, 9.0) { let (x, z) = (MID - 270.0 + i * 66.0, 44.0 + (i % 3.0) * 16.0); for j in to(0.0, 7.0) { k.paint(if j % 2.0 == 0.0 { 0x8A6242 } else { 0x7ABF5A }).at(x + j * 5.0, FLOOR + 15.0, z, 0.0, 12.0, 0.0).ell(V3::ZERO, p(2.4, 2.0, 22.0), 3.0); } k.origin(); }
 	for i in to(0.0, 7.0) { let z = 84.0 + i * 12.0; cottage(k, p(r.range(-1.0, 1.0) * (230.0 + z) + MID, FLOOR + 19.0, z), r.range(8.0, 12.0), 0xFFF6E8, [0xB5834A, 0x8A6A8A, 0xC2654A][i as usize % 3]); }
 }
-fn sky80(k: &mut MeshKit) {
-	heaven(k, [0x0F4A7A, 0x1F6FA5, 0x2F8FC2, 0x4FB0DA, 0x8AD8F0, 0xC5F4FF]);
-	k.paint(0x6FC5E6); for i in to(0.0, 9.0) { k.at(i * 110.0 - 440.0, 300.0, 835.0, 0.0, 0.0, 16.0).bx(V3::ZERO, p(24.0 + (i % 3.0) * 12.0, 900.0, 1.0), 0.2, 1.0); } k.origin();
-}
-fn land80(k: &mut MeshKit) {
-	let mut r = Seeded::new(41);
-	k.paint(0xC2C08A).bx(p(MID, FLOOR - 290.0, 440.0), p(3000.0, 600.0, 940.0), 1.0, 1.0);
-	for i in 0..70 {
-		let z = 26.0 + i as f32 * 3.6;
-		let x = r.range(-1.0, 1.0) * (240.0 + z) + 20.0;
-		let h = r.range(14.0, 62.0);
-		if i % 3 == 0 { let w = r.range(10.0, 26.0); k.paint(vary(&mut r, [0x5A7A9A, 0x6B6B9A, 0x4F8A8A][i / 3 % 3], 0.1)).ell(p(x, FLOOR + 8.0, z), p(w, h, w * 0.7), 3.0).ell(p(x + w * 0.7, FLOOR + 8.0, z), p(w * 0.6, h * 0.6, w * 0.5), 3.0); }
-		else { let c = vary(&mut r, 0x2F9A6A, 0.25); k.paint(c).tube(&[p(x, FLOOR + 8.0, z), p(x + 4.0, FLOOR + 8.0 + h * 0.4, z), p(x - 3.0, FLOOR + 8.0 + h * 0.8, z), p(x + 2.0, FLOOR + 8.0 + h * 1.3, z)], 1.9, 0.3, 6.0); }
-	}
-	// banchi di pesci
-	for i in 0..60 { let g = i / 12; let a = p(-160.0 + g as f32 * 70.0 + r.range(-16.0, 16.0), -10.0 + (g % 3) as f32 * 26.0 + r.range(-7.0, 7.0), 60.0 + g as f32 * 14.0); k.shiny([0xF7D04A, 0xF2875A, 0xC9D8F0][g % 3], 0.6).ell(a, p(2.2, 1.1, 0.7), 3.0).cone(a + p(-1.8, 0.0, 0.0), a + p(-3.4, 0.0, 0.0), 0.2, 1.1, 5.0); }
-}
-fn bubbles(k: &mut MeshKit) { let mut r = Seeded::new(6); for _ in 0..120 { let s = r.range(0.4, 1.6); let a = p(r.range(-200.0, 200.0), r.range(-40.0, 110.0), r.range(22.0, 90.0)); k.shiny(0xCFF3FF, 1.0).ell(a, p(s, s, s), 3.0); } }
 fn sky81(k: &mut MeshKit) { heaven(k, [0xD8F0F7, 0xD8F0F7, 0x9FD0F0, 0x5A8FD8, 0x2F3F9A, 0x120F3A]); let mut r = Seeded::new(3); for _ in 0..110 { let s = r.range(0.8, 2.4); k.paint(0xFFFFFF).ell(p(r.range(-620.0, 620.0), r.range(250.0, 520.0), 820.0), p(s, s, 0.6), 2.0); } }
-fn land81(k: &mut MeshKit) {
-	hills(k, 0x9ACB7A, [0x8FC76A, 0xA8D87A, 0x7AB56A, 0xC2D88A], 37, 0.5, 2, |k, a, s, r| round_tree(k, a, s, r, 0x5FA85A));
-	for (x, z) in [(60.0f32, 90.0f32), (105.0, 105.0), (170.0, 95.0)] { k.at(x, FLOOR + 12.0, z, 0.0, 0.0, 0.0).paint(0xC9B8A8).bx(p(0.0, 6.0, 0.0), p(26.0, 12.0, 12.0), 0.2, 1.0).paint(0x8A5A4A).cone(p(-7.0, 12.0, 0.0), p(-7.0, 28.0, 0.0), 2.2, 1.6, 10.0).cone(p(6.0, 12.0, 0.0), p(6.0, 24.0, 0.0), 2.0, 1.5, 10.0).paint(0xE8ECF2).ball(-5.0, 32.0, 0.0, 3.4, 3.0).ball(-1.0, 37.0, 0.0, 4.4, 3.0).origin(); }
+/// Il mare dell'ottavo quadro visto da fuori, tagliato come in un acquario: davanti la parete d'acqua, coi raggi di luce e le bollicine.
+const SEA: f32 = 38.0;
+const GLASS: f32 = 62.0;
+fn water8(k: &mut MeshKit) {
+	let y = [-500.0, -60.0, -10.0, 30.0, SEA];
+	let c = [0x0B3A66, 0x135488, 0x1F78B0, 0x46AEDB, 0x8FDDF2];
+	for i in 0..4 { k.band(-1600.0, y[i], 1800.0, y[i + 1], GLASS, ink(c[i], 0.0), ink(c[i + 1], 0.0)); }
+	let mut r = Seeded::new(12);
+	for i in 0..26 {
+		let (x, w, d) = (-300.0 + i as f32 * 32.0 + r.range(-9.0, 9.0), r.range(3.0, 9.0), r.range(26.0, 58.0));
+		// il raggio si allarga e si spegne scendendo: a pezzi sempre più scuri
+		for n in 0..9 {
+			let (a, b) = (n as f32 / 9.0, (n as f32 + 1.0) / 9.0);
+			let c = { let m = |s: i32| (lerp((0x7FD2EE >> s & 255) as f32, (0x2B83BC >> s & 255) as f32, a.sqrt()) as i32) << s; m(16) | m(8) | m(0) };
+			let at = |q: f32| p(x - q * d * 0.35, SEA - 1.0 - w * 0.5 - q * d, GLASS - 0.4);
+			k.paint(c).tube(&[at(a), at((a + b) * 0.5), at(b)], w * (0.5 + a * 0.4), w * (0.5 + b * 0.4), 4.0);
+		}
+	}
+}
+/// Il fondale: scogli, alghe, coralli e banchi di pesci davanti alla parete d'acqua; sopra, il mare fino all'orizzonte, le isole e le nuvole.
+fn land8(k: &mut MeshKit) {
+	k.paint(0x3F9AD0).bx(p(MID, SEA - 0.5, 406.0), p(3400.0, 1.0, 786.0), 0.1, 1.0);
+	let mut r = Seeded::new(41);
+	k.paint(0xCDBB86).bx(p(MID, -322.0, 42.0), p(3400.0, 600.0, 38.0), 1.0, 1.0);
+	for i in 0..64 {
+		let z = 32.0 + (i % 8) as f32 * 3.4;
+		let x = -220.0 + i as f32 * 9.0 + r.range(-7.0, 7.0);
+		let far = (z - 32.0) / 26.0; // più lontano, più azzurro
+		let blue = |c: i32| { let m = |s: i32| { let (a, b) = (c >> s & 255, 0x2F7FB5 >> s & 255); (lerp(a as f32, b as f32, 0.25 + far * 0.5) as i32) << s }; m(16) | m(8) | m(0) };
+		match i % 4 {
+			0 | 2 => { let (w, h) = (r.range(7.0, 17.0), r.range(12.0, 34.0)); k.paint(blue([0x6B6B9A, 0x5A7A9A, 0x7A6A8A][i / 2 % 3])).ell(p(x, -24.0, z), p(w, h, 6.0), 4.0).ell(p(x + w * 0.8, -24.0, z - 1.0), p(w * 0.6, h * 0.6, 5.0), 3.0); }
+			1 => for q in 0..3 { let (x, h) = (x + q as f32 * 3.6, r.range(18.0, 44.0)); k.paint(blue([0x2FA86A, 0x3FBF7A, 0x1F8A6A][q])).tube(&[p(x, -24.0, z), p(x + 2.6, -24.0 + h * 0.35, z), p(x - 2.2, -24.0 + h * 0.7, z), p(x + 1.6, -24.0 + h, z)], 1.5, 0.25, 6.0); },
+			_ => for q in 0..5 { let z = z.min(44.0) - 6.0; let a = (q as f32 - 2.0) * 0.42; let h = r.range(9.0, 17.0); k.paint(blue([0xF2705A, 0xF79AC0, 0xF7B84A][i / 4 % 3])).rod(p(x, -23.0, z), p(x + a.sin() * h, -23.0 + a.cos() * h, z), 1.1, 6.0).ball(x + a.sin() * h, -23.0 + a.cos() * h, z, 1.6, 3.0); },
+		}
+	}
+	for i in 0..72 {
+		let g = i / 12;
+		let a = p(-60.0 + g as f32 * 52.0 + r.range(-13.0, 13.0), [4.0, 22.0, 12.0][g % 3] + r.range(-6.0, 6.0), 30.0 + g as f32 * 4.0);
+		k.shiny([0xF7D04A, 0xF2875A, 0xC9D8F0][g % 3], 0.6).ell(a, p(1.9, 0.95, 0.6), 3.0).cone(a + p(-1.5, 0.0, 0.0), a + p(-2.9, 0.0, 0.0), 0.2, 0.95, 5.0);
+	}
+	k.shiny(0xBFEBFA, 1.0);
+	for _ in 0..150 { let s = r.range(0.3, 1.1); k.ell(p(r.range(-180.0, 320.0), r.range(-18.0, SEA - 4.0), r.range(24.0, GLASS - 4.0)), p(s, s, s), 4.0); }
+	for i in 0..9 {
+		let (x, z, w) = (MID - 420.0 + i as f32 * 105.0 + r.range(-30.0, 30.0), r.range(230.0, 330.0), r.range(26.0, 52.0));
+		k.paint(vary(&mut r, 0x8FC76A, 0.08)).ell(p(x, SEA - 3.0, z), p(w, w * 0.42, 16.0), 5.0).paint(0xEAD9A0).ell(p(x, SEA - 2.0, z - 4.0), p(w * 1.15, 4.0, 18.0), 4.0);
+		for _ in 0..5 { let q = r.range(-0.6, 0.6); let up = (1.0 - q * q).sqrt() * w * 0.4; round_tree(k, p(x + q * w, SEA - 4.0 + up, z - 6.0), r.range(3.0, 5.0), &mut r, 0x5FA85A); }
+	}
+	puffs(k, 0xFFFFFF, 22, 26, 62.0, 96.0);
 }
 fn sky82(k: &mut MeshKit) {
 	heaven(k, [0x0B0A26, 0x0B0A26, 0x100E30, 0x15123A, 0x1A1644, 0x0B0A26]);
@@ -164,6 +191,13 @@ fn sky82(k: &mut MeshKit) {
 	k.shiny(0x3F8FE0, 0.4).ell(p(-150.0, 210.0, 815.0), p(66.0, 66.0, 6.0), 9.0).paint(0x5FBF6A).ell(p(-172.0, 232.0, 810.0), p(28.0, 20.0, 3.0), 4.0).ell(p(-128.0, 196.0, 810.0), p(20.0, 30.0, 3.0), 4.0).paint(0xFFFFFF).ell(p(-150.0, 268.0, 809.0), p(24.0, 7.0, 2.0), 4.0).ell(p(-160.0, 206.0, 807.0), p(30.0, 5.0, 2.0), 3.0);
 }
 fn land82(k: &mut MeshKit) { hills(k, 0xA5A8BC, [0xB0B3C6, 0x9A9DB2, 0xC2C5D6, 0xA5A8BC], 43, 0.7, 2, |k, a, s, r| { let q = s * r.range(0.8, 1.8); k.paint(0x8A8DA2).ell(a + V3::UP * 0.6, p(q, q * 0.25, q * 0.8), 3.0).paint(0xD0D3E2).ell(a + p(0.0, 0.2, q * 0.5), p(q * 1.25, q * 0.3, q * 0.6), 3.0); }); }
+/// L'ottavo quadro visto per intero: il mare sotto, la Terra in mezzo, lo spazio in cima.
+fn sky83(k: &mut MeshKit) {
+	let y = [-900.0, -60.0, -20.0, 45.0, 130.0, 1200.0];
+	let c = [0xE4F6FB, 0xE4F6FB, 0x9FD0F0, 0x3A4FA8, 0x15123A, 0x0B0A26];
+	for i in 0..5 { k.band(-1800.0, y[i], 1800.0, y[i + 1], 850.0, ink(c[i], 0.0), ink(c[i + 1], 0.0)); }
+	stars(k, 170, 60.0);
+}
 fn none(k: &mut MeshKit) { k.paint(0xFFFFFF).ball(0.0, -800.0, 700.0, 0.1, 1.0); }
 fn sky9(k: &mut MeshKit) { heaven(k, [0xFDEBE4, 0xFDEBE4, 0xE8E4F4, 0xBCD8F2, 0x8FBDEC, 0x6A9ADC]); sun(k, 0xFFF6DC, 230.0, 150.0, 36.0); }
 fn land9(k: &mut MeshKit) {
@@ -186,11 +220,12 @@ fn cl4(k: &mut MeshKit) { puffs(k, 0xFFF0DC, 24, 34, 30.0, 170.0); }
 fn cl9(k: &mut MeshKit) { puffs(k, 0xFFFFFF, 29, 34, 40.0, 180.0); let mut r = Seeded::new(2); for _ in 0..420 { let s = r.range(0.25, 0.6); k.ell(p(r.range(-130.0, 420.0), r.range(-30.0, 80.0), r.range(20.0, 60.0)), p(s, s, s), 1.0); } }
 fn cl10(k: &mut MeshKit) { puffs(k, 0xD9B5F0, 30, 44, 0.0, 160.0); k.paint(0xFFF3A0); let mut r = Seeded::new(8); for _ in 0..40 { let a = p(r.range(-200.0, 480.0), r.range(0.0, 120.0), r.range(40.0, 120.0)); k.at(a.x, a.y, a.z, 0.0, 0.0, r.range(-20.0, 20.0)); props::star(k, r.range(1.0, 2.6), 0.5); } k.origin(); }
 
-/// Panorama, foschia e colore dell'aria di un quadro (80, 81 e 82 sono le tre parti dell'ottavo).
+/// Panorama, foschia e colore dell'aria di un quadro (80, 81 e 82 sono le tre parti dell'ottavo, 83 la sua vista intera).
 pub fn backdrop(n: usize) -> ([Part; 3], [f32; 4], [f32; 4]) {
 	const SKY: [f32; 2] = [1.0, 0.0];
 	const LAND: [f32; 2] = [0.0, 1.0];
 	const CLOUD: [f32; 2] = [0.55, 0.5];
+	const DEEP: [f32; 2] = [0.25, 0.8];
 	let h = |c: u32| { let c = hex(c); [c.r, c.g, c.b, 1.0] };
 	match n {
 		1 => ([("cielo 1", sky1, SKY, true), ("terra lontana 1", land1, LAND, false), ("nuvole 1", cl1, CLOUD, false)], h(0xF7DCEE), [1.0, 0.98, 1.02, 1.0]),
@@ -200,8 +235,9 @@ pub fn backdrop(n: usize) -> ([Part; 3], [f32; 4], [f32; 4]) {
 		5 => ([("cielo 5", sky5, SKY, true), ("terra lontana 5", land5, LAND, false), ("nuvole 4", cl4, CLOUD, false)], h(0xDCEBA8), [0.96, 1.02, 0.9, 1.0]),
 		6 => ([("cielo 6", sky6, SKY, true), ("terra lontana 6", land6, LAND, false), ("nuvole 2", cl2, CLOUD, false)], h(0xEEF3E0), [1.0; 4]),
 		7 => ([("cielo 7", sky7, SKY, true), ("terra lontana 7", land7, LAND, false), ("nuvole 1", cl1, CLOUD, false)], h(0xF7F6E8), [1.02, 1.0, 0.97, 1.0]),
-		80 => ([("cielo 80", sky80, SKY, true), ("terra lontana 80", land80, LAND, false), ("bolle", bubbles, [0.4, 0.4], false)], h(0x2F86B5), [0.72, 0.95, 1.08, 1.0]),
-		8 | 81 => ([("cielo 81", sky81, SKY, true), ("terra lontana 81", land81, LAND, false), ("nuvole 2", cl2, CLOUD, false)], h(0xCDE8F2), [1.0; 4]),
+		80 => ([("cielo 81", sky81, SKY, true), ("mare 8", water8, SKY, false), ("fondale 8", land8, DEEP, false)], h(0x5FB5DA), [0.84, 0.98, 1.06, 1.0]),
+		8 | 81 => ([("cielo 81", sky81, SKY, true), ("mare 8", water8, SKY, false), ("fondale 8", land8, DEEP, false)], h(0xCDE8F2), [1.0; 4]),
+		83 => ([("cielo 83", sky83, SKY, true), ("mare 8", water8, SKY, false), ("fondale 8", land8, DEEP, false)], h(0xCDE8F2), [1.0; 4]),
 		82 => ([("cielo 82", sky82, SKY, true), ("terra lontana 82", land82, [0.0, 0.7], false), ("niente", none, CLOUD, false)], h(0x2A2752), [0.92, 0.94, 1.06, 1.0]),
 		9 => ([("cielo 9", sky9, SKY, true), ("terra lontana 9", land9, LAND, false), ("nuvole 9", cl9, CLOUD, false)], h(0xEFEDF6), [0.97, 0.99, 1.05, 1.0]),
 		_ => ([("cielo 10", sky10, SKY, true), ("terra lontana 10", land10, LAND, false), ("nuvole 10", cl10, CLOUD, false)], h(0xA585DC), [0.88, 0.84, 1.06, 1.0]),

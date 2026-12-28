@@ -21,7 +21,7 @@ impl Pose {
 }
 
 /// Gli snodi e le cose che compaiono solo quando servono.
-struct Joints { body: usize, hips: usize, chest: usize, head: usize, feet: [usize; 2], lids: usize, a: (usize, usize, usize, usize), b: (usize, usize, usize, usize), smile: usize, sad: usize, stars: usize, mug: usize, balloon: usize, brolly: usize, remote: usize, paper: usize, bubble: usize, words: usize, pompon: usize, can: usize, smoke: usize, goal: usize, foam: usize, drink: Drink }
+struct Joints { body: usize, hips: usize, chest: usize, head: usize, feet: [usize; 2], lids: usize, a: (usize, usize, usize, usize), b: (usize, usize, usize, usize), smile: usize, sad: usize, stars: usize, mug: usize, balloon: usize, brolly: usize, remote: usize, paper: usize, hands: [usize; 2], bubble: usize, words: usize, pompon: usize, can: usize, smoke: usize, goal: usize, foam: usize, drink: Drink }
 /// Quello che si beve: snodo del recipiente, liquido che cala, gocce.
 #[derive(Clone, Copy)]
 struct Drink { cup: usize, liquid: usize, froth: usize, drops: usize }
@@ -42,6 +42,11 @@ fn drops(m: &mut Model, sh: &mut Shapes, chest: usize, color: i32) -> usize {
 	j
 }
 const DROPS: usize = 5;
+/// Dal gomito al polso, e come si tiene il foglio: posto davanti al petto e inclinazione.
+const WRIST: f32 = 0.84;
+const PAPER: (V3, f32) = (v3(1.62, 1.12, 0.0), -12.0);
+/// Il polso di chi regge il foglio, visto dal foglio.
+fn wrist(side: f32) -> V3 { p(-0.56, -0.42, side * 1.62) }
 const MUG: f32 = 0.68;
 const CAN: f32 = 0.56;
 /// Durata della bevuta (secondi) di giocatore e robot.
@@ -53,9 +58,9 @@ fn build_man(m: &mut Model, sh: &mut Shapes, john: bool) -> Joints {
 	const HIP: f32 = -1.15;
 	const THIGH: f32 = 1.05;
 	const SHIN: f32 = 1.05;
-	let (mut legs, mut feet) = (vec![], vec![]);
+	let (mut legs, mut feet, mut hands) = (vec![], vec![], vec![]);
 
-					let suit = if john { 0x8FC3FF } else { 0xFFDF5C }; let dark = if john { 0x5E94DB } else { 0xDDB02E }; let skin = 0xFFD2A6; let hat = if john { 0xFF7480 } else { 0xA8EB3F }; let hat_dark = if john { 0xD94A5C } else { 0x7CC01E };
+	let suit = if john { 0x8FC3FF } else { 0xFFDF5C }; let dark = if john { 0x5E94DB } else { 0xDDB02E }; let skin = 0xFFD2A6; let hat = if john { 0xFF7480 } else { 0xA8EB3F }; let hat_dark = if john { 0xD94A5C } else { 0x7CC01E };
 	let shoe = if john { 0x3F6FB5 } else { 0xC58A1B };
 
 	let body = m.joint(ROOT, V3::ZERO);
@@ -93,8 +98,8 @@ fn build_man(m: &mut Model, sh: &mut Shapes, john: bool) -> Joints {
 		m.add(sh, &format!("{n} braccio"), arm, V3::ZERO, Mat::Toon, |k| { k.paint(suit).limb(V3::ZERO, p(0.0, -0.95, 0.0), 0.44, 0.38, 12.0); });
 		let elbow = m.joint(arm, p(0.0, -0.95, 0.0));
 		m.add(sh, &format!("{n} mano"), elbow, V3::ZERO, Mat::Toon, |k| { k.paint(suit).limb(V3::ZERO, p(0.0, -0.66, 0.0), 0.38, 0.35, 14.0)
-			.paint(dark).lathe(&[v(0.34, -0.92), v(0.42, -0.9), v(0.44, -0.68), v(0.37, -0.64)], 18.0).shiny(0xFFE9A8, 0.6).ball(0.3, -0.79, z * 0.32, 0.07, 2.0);
-			k.att(p(0.0, -0.84, 0.0), Q::ID); crate::cast::hand(k, skin, z); k.origin(); });
+			.paint(dark).lathe(&[v(0.34, -0.92), v(0.42, -0.9), v(0.44, -0.68), v(0.37, -0.64)], 18.0).shiny(0xFFE9A8, 0.6).ball(0.3, -0.79, z * 0.32, 0.07, 2.0); });
+		hands.push(m.add(sh, "mano aperta", elbow, p(0.0, -WRIST, 0.0), Mat::Toon, |k| crate::cast::hand(k, skin, z)));
 		legs.push((hip, knee, arm, elbow));
 	}
 
@@ -162,12 +167,21 @@ fn build_man(m: &mut Model, sh: &mut Shapes, john: bool) -> Joints {
 		.paint(0x303038).rod(p(0.0, 0.5, 0.3), p(0.0, 2.1, 0.3), 0.05, 8.0).shiny(0xFF4040, 0.6).ball(0.0, 2.15, 0.3, 0.13, 2.0)
 		.paint(0xFFD23F).ball(0.32, 0.2, -0.2, 0.15, 2.0).paint(0x55D6FF).ball(0.32, -0.2, 0.2, 0.15, 2.0); });
 
-	let paper = m.joint(chest, p(1.75, 0.85, 0.0));
+	// il foglio, con le mani che lo stringono ai bordi: pollice dalla parte di chi legge, le altre dita davanti
+	let paper = m.joint(chest, PAPER.0);
+	m.nodes[paper].rot = Q::rot_z(PAPER.1);
 	m.add(sh, "mappa", paper, V3::ZERO, Mat::Toon, |k| {
-		for z in [-1.0f32, 1.0] { k.at(0.0, 0.0, z * 0.72, 0.0, z * 16.0, 0.0).paint(0xFFFFFF).bx(V3::ZERO, p(0.07, 2.3, 1.5), 0.03, 2.0)
+		for z in [-1.0f32, 1.0] { k.at(0.0, 0.0, z * 0.74, 0.0, z * 7.0, 0.0).paint(0xFFFFFF).bx(V3::ZERO, p(0.05, 2.3, 1.5), 0.02, 2.0)
 				.paint(0x8FA3C8).bx(p(0.05, 0.65, 0.0), p(0.05, 0.1, 1.0), 0.02, 2.0).bx(p(0.05, 0.3, 0.0), p(0.05, 0.1, 1.0), 0.02, 2.0).bx(p(0.05, -0.4, 0.0), p(0.05, 0.5, 0.8), 0.02, 2.0); }
 		k.origin();
 	});
+	for z in [-1.0f32, 1.0] { m.add(sh, &format!("mano sul foglio {z}"), paper, V3::ZERO, Mat::Toon, |k| {
+		// da dietro (y) e da fuori (x) verso il bordo del foglio, che passa a quota 0,54 fra pollice e dita
+		let q = |x: f32, y: f32, up: f32| wrist(z) + p(y, up, -z * x);
+		k.paint(skin).ell(q(0.0, 0.2, 0.0), p(0.32, 0.33, 0.24), 4.0);
+		for i in to(0.0, 4.0) { let (h, l) = ((1.5 - i) * 0.17, if i == 0.0 || i == 3.0 { 0.86 } else { 1.0 }); k.tube(&[q(0.02, 0.3, h), q(0.02, 0.56, h), q(0.14, 0.69, h), q(0.36, 0.68, h), q(0.36 + 0.26 * l, 0.655, h)], 0.105, 0.085, 7.0); }
+		k.tube(&[q(0.06, 0.12, 0.2), q(0.26, 0.3, 0.3), q(0.46, 0.41, 0.3), q(0.62, 0.42, 0.28)], 0.12, 0.09, 7.0);
+	}); }
 
 	let stars = m.joint(ROOT, p(0.0, -0.6, 0.0));
 	for i in to(0.0, 3.0) { m.add(sh, "stellina", stars, euler(0.0, i * 120.0, 0.0) * p(1.9, 0.0, 0.0), Mat::Glow, |k| { props::star(k.paint(0xFFD21F), 0.55, 0.22); }); }
@@ -180,7 +194,7 @@ fn build_man(m: &mut Model, sh: &mut Shapes, john: bool) -> Joints {
 	m.add(sh, "istruzioni cubi", goal, V3::ZERO, Mat::Glow, |k| {
 		for (y, c) in [0x2A33F2, 0xFFE01A, 0xF51E1E].into_iter().enumerate() { for x in 0..3 { k.paint(c).bx(p((x as f32 - 1.0) * 0.62, (1.0 - y as f32) * 0.62, 0.0), p(0.56, 0.56, 0.1), 0.03, 2.0); } }
 	});
-	Joints { hips, feet: [feet[0], feet[1]], lids, goal, foam, drink: Drink { cup: mug, liquid, froth, drops }, body, chest, head, a: legs[0], b: legs[1], smile, sad, stars, mug, balloon, brolly, remote, paper, bubble, words, pompon, can: NONE, smoke: NONE }
+	Joints { hips, feet: [feet[0], feet[1]], lids, goal, foam, drink: Drink { cup: mug, liquid, froth, drops }, body, chest, head, a: legs[0], b: legs[1], smile, sad, stars, mug, balloon, brolly, remote, paper, hands: [hands[0], hands[1]], bubble, words, pompon, can: NONE, smoke: NONE }
 }
 
 fn build_robot(m: &mut Model, sh: &mut Shapes) -> Joints {
@@ -243,7 +257,7 @@ fn build_robot(m: &mut Model, sh: &mut Shapes) -> Joints {
 	let bubble = m.joint(ROOT, p(2.4, 6.6, -0.6));
 	m.add(sh, "fumetto", bubble, V3::ZERO, Mat::Glow, speech);
 	let words = m.add(sh, "parole", bubble, p(0.0, 0.0, -0.05), Mat::Text("?"), |k| { k.quad(-TEXT.0, -TEXT.1, TEXT.0, TEXT.1, 0.0, [0.0, 0.0, 1.0, 1.0]); });
-	Joints { hips, feet: [feet[0], feet[1]], lids: NONE, goal: NONE, foam: NONE, drink: Drink { cup: can, liquid: NONE, froth: NONE, drops }, body, chest, head, a: legs[0], b: legs[1], smile: NONE, sad: NONE, stars: NONE, mug: NONE, balloon: NONE, brolly: NONE, remote: NONE, paper: NONE, bubble, words, pompon: NONE, can, smoke }
+	Joints { hips, feet: [feet[0], feet[1]], lids: NONE, goal: NONE, foam: NONE, drink: Drink { cup: can, liquid: NONE, froth: NONE, drops }, body, chest, head, a: legs[0], b: legs[1], smile: NONE, sad: NONE, stars: NONE, mug: NONE, balloon: NONE, brolly: NONE, remote: NONE, paper: NONE, hands: [NONE; 2], bubble, words, pompon: NONE, can, smoke }
 }
 
 const STAND: Pose = Pose { foot_a: 0.0, foot_b: 0.0, twist: 0.0, hip_a: 4.0, knee_a: -6.0, hip_b: -4.0, knee_b: -4.0, arm_a: 6.0, elbow_a: 14.0, arm_b: 2.0, elbow_b: 14.0, spread_arms: 24.0, spread_legs: 7.0, lean: 0.0, nod: 0.0, yaw: 0.0, lie: 0.0, lift: 0.0, grounded: true };
@@ -252,6 +266,24 @@ const STAND: Pose = Pose { foot_a: 0.0, foot_b: 0.0, twist: 0.0, hip_a: 4.0, kne
 /// Come corrono i due giocatori e come cammina il robot, in misure del modello.
 const RUN: Gait = Gait { reach: 2.35, down: 0.4, lift: 0.95 };
 const PLOD: Gait = Gait { reach: 2.3, down: 0.6, lift: 0.7 };
+
+/// Due segmenti: spalla-gomito-polso, col gomito dalla parte di `pole`; se non ci arriva il braccio si allunga un po'.
+fn reach(m: &mut Model, arm: (usize, usize, usize, usize), shoulder: V3, hand: V3, pole: V3, l1: f32, l2: f32) {
+	let d = hand - shoulder;
+	let far = d.len();
+	let s = (far / ((l1 + l2) * 0.985)).max(1.0);
+	let (l1, l2) = (l1 * s, l2 * s);
+	let n = d.norm();
+	let side = (pole - n * pole.dot(n)).norm();
+	let c = ((l1 * l1 + far * far - l2 * l2) / (2.0 * l1 * far)).clamp(-1.0, 1.0);
+	let e = n * (c * l1) + side * ((1.0 - c * c).sqrt() * l1);
+	let down = p(0.0, -1.0, 0.0);
+	let r1 = Q::from_to(down, e);
+	(m.nodes[arm.2].pos, m.nodes[arm.2].rot) = (shoulder, r1);
+	m.nodes[arm.3].pos = p(0.0, -l1, 0.0);
+	m.nodes[arm.3].rot = r1.conj() * Q::from_to(down, d - e);
+	m.nodes[arm.3].scale = p(1.0, s, 1.0);
+}
 
 impl Body {
 	/// Il passo vero: ogni piede appoggiato sta fermo rispetto al terreno, l'altro gli passa davanti.
@@ -371,22 +403,7 @@ impl Body {
 		let cup = (rest + tilt * p(0.0, 0.0, 0.0)).lerp(mouth - tilt * (lip * size), up);
 		(m.nodes[j.drink.cup].pos, m.nodes[j.drink.cup].rot) = (cup, tilt);
 		let hand = cup + tilt * (grip * size);
-		// due segmenti: spalla-gomito-mano, col gomito in basso; se non ci arriva il braccio si allunga un po'
-		let d = hand - shoulder;
-		let far = d.len();
-		let s = (far / ((l1 + l2) * 0.985)).max(1.0);
-		let (l1, l2) = (l1 * s, l2 * s);
-		let n = d.norm();
-		let pole = p(0.0, -1.0, if rob { 0.4 } else { -0.4 });
-		let side = (pole - n * pole.dot(n)).norm();
-		let c = ((l1 * l1 + far * far - l2 * l2) / (2.0 * l1 * far)).clamp(-1.0, 1.0);
-		let e = n * (c * l1) + side * ((1.0 - c * c).sqrt() * l1);
-		let down = p(0.0, -1.0, 0.0);
-		let r1 = Q::from_to(down, e);
-		(m.nodes[arm.2].pos, m.nodes[arm.2].rot) = (shoulder, r1);
-		m.nodes[arm.3].pos = p(0.0, -l1, 0.0);
-		m.nodes[arm.3].rot = r1.conj() * Q::from_to(down, d - e);
-		m.nodes[arm.3].scale = p(1.0, s, 1.0);
+		reach(m, arm, shoulder, hand, p(0.0, -1.0, if rob { 0.4 } else { -0.4 }), l1, l2);
 		// il livello cala, qualche goccia scappa
 		if !rob {
 			m.nodes[j.drink.liquid].scale = p(1.0, (1.0 - drunk).max(0.02), 1.0);
@@ -440,6 +457,9 @@ impl Body {
 		self.started = true;
 		self.apply(m);
 		if sips { self.drink(m); }
+		let reads = self.who != Who::Rob && &*s.sheet == "Reading" && (s.frame == 1 || s.frame >= 3);
+		if reads { for (arm, z) in [(self.j.a, -1.0f32), (self.j.b, 1.0)] { reach(m, arm, p(0.0, 1.45, z * 0.98), PAPER.0 + Q::rot_z(PAPER.1) * wrist(z), p(-0.5, -1.0, z * 0.7), 0.95, WRIST); } }
+		for k in self.j.hands { if k != NONE { m.nodes[k].on = !reads; } }
 		self.extras(m, &s.sheet, s.frame);
 		if self.who != Who::Rob { m.nodes[self.j.brolly].on = state == 17; m.nodes[self.j.brolly].turn = Some(Q::rot_z(4.0 * (self.clock * 1.9).sin())); }
 		if state == 14 || state == 15 { // dentro la bocca del cannone, poi a testa avanti

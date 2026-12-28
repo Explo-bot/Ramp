@@ -13,8 +13,11 @@ use crate::world::World;
 
 /// Colori di un quadro: prato, terra, mattoni, malta, portale, battenti.
 struct Look { top: i32, soil: i32, brick: i32, mortar: i32, frame: i32, leaf: i32 }
-/// Il quadro 8 cambia aspetto strada facendo: mare, Terra, Luna.
-pub fn place(n: usize, x: f32) -> usize { if n != 8 { n } else if x < 166.0 { 80 } else if x < 320.0 { 81 } else { 82 } }
+/// Il quadro 8 cambia aspetto salendo: mare, Terra, Luna.
+pub fn place(n: usize, y: f32, whole: bool) -> usize { if n != 8 { n } else if whole { 83 } else if y < SHORE - 6.0 { 80 } else if y < SPACE { 81 } else { 82 } }
+/// La superficie del mare e l'inizio dello spazio.
+pub const SHORE: f32 = 60.0;
+const SPACE: f32 = 112.0;
 fn look(n: usize) -> Look {
 	let l = |top, soil, brick, mortar, frame, leaf| Look { top, soil, brick, mortar, frame, leaf };
 	match n {
@@ -193,6 +196,17 @@ fn gate(b: &mut Maker, name: &str, size: V2) -> bool {
 			b.act(s, Motion::Pulse(0.18, 5.0));
 		}
 		"monkeys" => for (x, y, z, s) in [(0.0, 0.0, -1.0, 6.4), (0.6, 0.0, 2.6, 6.8), (0.2, 5.6, 0.6, 6.4)] { let q = b.joint(c, p(x, y, z)); b.act(q, Motion::Rock(7.0, 3.0 + x)); b.man(q, Man { head: "monkey", coat: 0x9A6A3E, legs: 0x8A5A34, shoe: 0xF0C79A, wear: "fur", ..MAN }, s, Y - 20.0 * x); },
+		"moondoor" => {
+			exit = raise;
+			b.part("porta della Luna", c, V3::ZERO, |k| {
+				k.shiny(0x8A8DB8, 0.5).bx(p(0.0, size.y / 2.0, 0.8), p(5.4, size.y, 5.0), 0.5, 3.0).shiny(0x6B6FA0, 0.6);
+				for y in [1.0, size.y - 1.0] { k.bx(p(0.0, y, 0.6), p(6.2, 1.6, 6.0), 0.4, 3.0); }
+				k.paint(0xFFF3A0).tube(&[p(0.9, 9.6, -2.0), p(-0.9, 9.0, -2.1), p(-1.5, 7.2, -2.1), p(-0.8, 5.4, -2.1), p(1.0, 4.9, -2.0)], 0.6, 0.3, 10.0);
+				for (x, y) in [(1.3f32, 7.8f32), (1.6, 6.4), (-1.9, 10.6), (1.7, 11.0), (-1.8, 3.6)] { k.ball(x, y, -1.85, 0.26, 3.0); }
+			});
+			let q = b.joint(c, p(-4.2, 0.0, -0.6)); b.act(q, Motion::Rock(2.5, 2.0));
+			b.man(q, Man { head: "moonman", hat: "soldier", coat: 0x5A6AC2, legs: 0x3F4A8A, shoe: 0xC9E88A, hold: "spear", wear: "uniform", ..MAN }, 8.0, Y);
+		}
 		"templedoor" => { exit = raise; b.part("porta del tempio", c, V3::ZERO, |k| { let mut r = Seeded::new(8); for j in to(0.0, 5.0) { for i in to(0.0, 2.0) { k.paint(vary(&mut r, 0xB8AE90, 0.1)).bx(p(i * 3.4 - 1.7, 1.4 + j * 2.8, 1.0), p(3.3, 2.7, 6.0), 0.25, 2.0); } } k.paint(0x8A8068).ell(p(0.0, 7.6, -2.0), p(2.6, 3.2, 0.9), 5.0).shiny(0xE8542E, 0.8).ball(-1.0, 8.4, -2.8, 0.5, 3.0).ball(1.0, 8.4, -2.8, 0.5, 3.0).paint(0x4A4538).bx(p(0.0, 5.9, -2.8), p(2.6, 0.9, 0.3), 0.3, 3.0).paint(0x5DAE3A); for i in to(0.0, 6.0) { let x = r.range(-3.0, 3.0); k.tube(&[p(x, 14.0, -2.1), p(x + 0.4, 11.0, -2.3), p(x - 0.1, 9.0 + i * 0.4, -2.2)], 0.24, 0.1, 5.0); } }); }
 		"tiger" => { let q = b.beast(c, "tiger", 0xF39A2B, 12.6, Y); b.part("strisce", q, V3::ZERO, |k| { k.paint(0x2B2430); for i in to(0.0, 6.0) { let x = 1.5 - i * 0.6; let h = 1.16 * sqrt(max(0.05, 1.0 - (x / 2.15) * (x / 2.15))); for z in [-1.0f32, 1.0] { k.tube(&[p(x, 2.66 + h, 0.0), p(x + 0.08, 2.65 + h * 0.75, z * 0.75), p(x - 0.05, 2.65, z * 1.08 * h / 1.16)], 0.13, 0.05, 5.0); } } }); }
 		"jailer" => { b.man(c, Man { head: "blackbeard", hat: "soldier", coat: 0x4A5A7A, legs: 0x2B2836, hold: "pike", wear: "uniform", ..MAN }, 11.0, Y); }
@@ -249,6 +263,41 @@ fn panel(b: &mut Maker, name: &str, i: i32) {
 				b.act(q, Motion::Own(if red { |n, k, w, i, _| n[k].on = rose_red(w, i) } else { |n, k, w, i, _| n[k].on = !rose_red(w, i) }));
 			}
 		}
+		"jug" => { // un barile con l'indicatore: una luce per ogni gallone
+			let max = if i == 0 { JUGS.0 } else { JUGS.1 };
+			let (r, h) = if i == 0 { (2.9, 8.4) } else { (2.3, 5.4) };
+			b.part(&format!("brocca {i}"), ROOT, V3::ZERO, |k| {
+				k.shiny(0xD9E8F2, 0.8).lathe(&[v(0.0, 0.0), v(r * 0.72, 0.0), v(r * 0.95, h * 0.2), v(r, h * 0.55), v(r * 0.78, h * 0.86), v(r * 0.86, h), v(r * 0.7, h), v(0.0, h - 0.5)], 26.0).shiny(0x3F8FE0, 0.6);
+				for y in [0.12, 0.9] { let q = r * if y > 0.5 { 0.84 } else { 0.9 }; k.lathe(&[v(q - 0.1, h * y - 0.15), v(q + 0.1, h * y), v(q - 0.1, h * y + 0.15)], 26.0); }
+				k.tube(&[p(r * 0.8, h * 0.84, 0.0), p(r + 1.3, h * 0.72, 0.0), p(r + 1.2, h * 0.4, 0.0), p(r * 0.96, h * 0.32, 0.0)], 0.3, 0.3, 8.0);
+				k.paint(0x4A5A7A).bx(p(0.0, h * 0.5, -r - 0.02), p(1.5, max as f32 * 1.12 + 0.5, 0.3), 0.14, 2.0);
+			});
+			for n in 0..max { for full in [false, true] {
+				let at = p(0.0, h * 0.5 + (n as f32 - (max - 1) as f32 / 2.0) * 1.12, -r - 0.3);
+				let q = if full { b.glow("gallone pieno", ROOT, at, |k| { k.paint(0x4FD0FF).ell(V3::ZERO, p(0.46, 0.46, 0.2), 4.0); }) } else { b.part("gallone vuoto", ROOT, at, |k| { k.paint(0x23304A).ell(V3::ZERO, p(0.42, 0.42, 0.1), 4.0); }) };
+				// il gallone è scritto nella grandezza, che per il resto non cambia nulla
+				b.m.nodes[q].scale.z = 1.0 + n as f32 * 0.01;
+				b.act(q, Motion::Own(if full { |n, k, w, i, _| n[k].on = has_gallon(w, i, n[k].scale.z) } else { |n, k, w, i, _| n[k].on = !has_gallon(w, i, n[k].scale.z) }));
+			} }
+		}
+		"pour" => { // una pompa con la freccia
+			let s = if i == 2 { 1.0 } else { -1.0f32 };
+			b.part(&format!("pompa {i}"), ROOT, V3::ZERO, |k| {
+				k.shiny(0xC98A3A, 0.7).lathe(&[v(0.0, 0.0), v(1.5, 0.0), v(1.3, 0.7), v(0.75, 1.0), v(0.75, 4.2), v(1.05, 4.5), v(0.0, 5.0)], 18.0).tube(&[p(0.0, 3.4, 0.0), p(s * 1.8, 3.6, 0.0), p(s * 2.4, 2.6, 0.0)], 0.42, 0.36, 9.0);
+				k.paint(0xFFF6DE).bx(p(0.0, 7.4, 0.4), p(4.4, 2.8, 0.4), 0.2, 2.0).paint(0x7A5230).bx(p(0.0, 5.6, 0.6), p(0.4, 2.0, 0.4), 0.05, 1.0);
+				k.paint(0x2F86D6).bx(p(-s * 0.5, 7.4, 0.15), p(2.0, 0.7, 0.2), 0.05, 1.0).cone(p(s * 0.4, 7.4, 0.12), p(s * 1.7, 7.4, 0.12), 0.95, 0.03, 4.0);
+			});
+			let q = b.part("leva della pompa", ROOT, p(0.0, 4.6, -0.3), |k| { k.shiny(0xE23B3B, 0.6).rod(V3::ZERO, p(-s * 2.6, 0.8, 0.0), 0.2, 7.0).ball(-s * 2.7, 0.85, 0.0, 0.42, 4.0); });
+			b.act(q, Motion::Rock(5.0, 1.6));
+		}
+		"carrot" => {
+			b.part("buco della carota", ROOT, V3::ZERO, |k| { k.paint(0x5E3A22).ell(p(0.0, 0.1, 0.4), p(2.2, 0.5, 1.4), 5.0).paint(0x3A2416).ell(p(0.0, 0.45, 0.2), p(1.0, 0.2, 0.7), 4.0); });
+			let q = b.part("carota da cogliere", ROOT, V3::ZERO, |k| {
+				k.shiny(0xF2872E, 0.4).cone(p(0.0, 2.4, 0.2), p(0.0, 0.0, 0.2), 0.95, 0.6, 14.0).ell(p(0.0, 2.4, 0.2), p(0.95, 0.4, 0.95), 4.0).paint(0xD8691E); for y in [0.9, 1.5, 2.05] { k.rod(p(-0.6, y, -0.55), p(0.2, y + 0.05, -0.7), 0.05, 4.0); }
+				let mut r = Seeded::new(4); for a in to(0.0, 9.0) { let e = a * 0.7; k.paint(vary(&mut r, 0x5DBB4A, 0.2)).tube(&[p(0.0, 2.6, 0.2), p(cos(e) * 0.7, 4.4, 0.2 + sin(e) * 0.5), p(cos(e) * (1.3 + 0.5 * r.unit()), 5.6 + r.unit(), 0.2 + sin(e))], 0.2, 0.08, 5.0); }
+			});
+			b.act(q, Motion::Own(|n, k, w, i, t| { n[k].on = w.d.vars[SOLVED] == 0 && w.d.vars[A] >> index(w, i) & 1 == 0; n[k].rot = Q::rot_z(4.0 * (t * 2.6 + index(w, i) as f32).sin()); }));
+		}
 		"cup" => {
 			b.part("tavolino", ROOT, V3::ZERO, |k| { k.paint(0x7A2A5A).lathe(&[v(0.0, 0.0), v(3.0, 0.0), v(2.7, 0.9), v(0.0, 0.95)], 24.0).shiny(0xF7D04A, 0.7).lathe(&[v(2.75, 0.75), v(2.9, 0.85), v(2.75, 1.0), v(0.0, 1.0)], 24.0); });
 			let coin = b.part("moneta sotto", ROOT, p(0.0, 2.4, 0.4), |k| props::coin(k));
@@ -264,6 +313,66 @@ fn panel(b: &mut Maker, name: &str, i: i32) {
 			b.act(g, Motion::Own(|n, k, w, i, _| n[k].on = lit(w, i)));
 		}
 	}
+}
+fn has_gallon(w: &World, i: usize, mark: f32) -> bool { ((mark - 1.0) * 100.0).round() as i32 + 1 <= w.d.vars[if index(w, i) == 0 { A } else { B }] }
+/// L'oggetto essenziale: gira su un piedistallo, e finché il minigioco non è vinto sta in gabbia, con una luce per ogni passo da fare.
+fn prize(b: &mut Maker, item: i32, caged: bool, steps: i32) {
+	fn seen(w: &World, i: usize) -> bool { w.o[i].spr.as_ref().is_some_and(|s| s.on) }
+	fn shut(w: &World, i: usize) -> bool { seen(w, i) && w.d.vars[SOLVED] == 0 }
+	b.part("piedistallo", ROOT, V3::ZERO, |k| { k.shiny(0xF7D04A, 0.8).lathe(&[v(0.0, 0.0), v(2.9, 0.0), v(2.9, 0.35), v(2.3, 0.6), v(2.3, 0.95), v(2.6, 1.15), v(0.0, 1.2)], 26.0).paint(0x8A5BC2).lathe(&[v(2.32, 0.55), v(2.42, 0.78), v(2.32, 1.0)], 26.0); });
+	let c = b.joint(ROOT, p(0.0, 4.3, 0.0));
+	b.act(c, Motion::Own(|n, k, w, i, t| { n[k].on = seen(w, i); n[k].pos.y = 4.3 + 0.3 * (t * 2.2).sin(); n[k].rot = Q::rot_y(38.0 * (t * 1.3).sin()); n[k].scale = V3::all(if shut(w, i) { 0.92 } else { 1.25 }); }));
+	b.part(&format!("oggetto {item}"), c, V3::ZERO, |k| toys::item(k, item));
+	let g = b.joint(ROOT, p(0.0, 4.4, 2.2));
+	b.act(g, Motion::Own(if caged { |n, k, w, i, t| { n[k].on = seen(w, i) && !shut(w, i); n[k].rot = Q::rot_z(t * 40.0); } } else { |n, k, w, i, t| { n[k].on = seen(w, i); n[k].rot = Q::rot_z(t * 40.0); } }));
+	for i in 0..8 { let a = i as f32 * PI / 4.0; b.glow(&format!("raggio {}", i % 2), g, p(3.7 * a.cos(), 3.7 * a.sin(), 0.0), |k| props::star(k.paint(if i % 2 == 0 { 0xFFF3A0 } else { 0xFFFFFF }), if i % 2 == 0 { 0.8 } else { 0.5 }, 0.2)); }
+	if !caged { return; }
+	let q = b.part("gabbia", ROOT, V3::ZERO, |k| {
+		k.shiny(0xD9A83A, 0.9);
+		for i in to(0.0, 12.0) { let a = i * PI / 6.0; let (x, z) = (cos(a), sin(a)); k.tube(&[p(2.3 * x, 1.1, 2.3 * z), p(2.4 * x, 5.4, 2.4 * z), p(1.7 * x, 7.0, 1.7 * z), p(0.0, 7.8, 0.0)], 0.13, 0.13, 6.0); }
+		for y in [1.3f32, 5.4] { let m: Vec<V3> = to(0.0, 25.0).map(|i| { let a = i * PI / 12.0; p(2.42 * cos(a), y, 2.42 * sin(a)) }).collect(); k.tube(&m, 0.16, 0.16, 6.0); }
+		k.ball(0.0, 8.1, 0.0, 0.42, 4.0).paint(0x4A4654).bx(p(0.0, 3.2, -2.5), p(1.3, 1.4, 0.5), 0.15, 2.0).shiny(0xF7D04A, 0.8).tube(&[p(-0.4, 3.8, -2.5), p(-0.35, 4.6, -2.5), p(0.35, 4.6, -2.5), p(0.4, 3.8, -2.5)], 0.12, 0.12, 6.0);
+	});
+	b.act(q, Motion::Own(|n, k, w, i, _| n[k].on = shut(w, i)));
+	for s in 0..steps { for on in [false, true] {
+		let at = p((s as f32 - (steps - 1) as f32 / 2.0) * 1.15, 9.6, -0.4);
+		let q = if on { b.glow("passo fatto", ROOT, at, |k| { k.paint(0x8CFF6A).ball(0.0, 0.0, 0.0, 0.46, 4.0); }) } else { b.part("passo da fare", ROOT, at, |k| { k.paint(0x4A4654).ball(0.0, 0.0, 0.0, 0.42, 4.0); }) };
+		b.m.nodes[q].scale.z = 1.0 + s as f32 * 0.01;
+		b.act(q, Motion::Own(if on { |n, k, w, i, _| n[k].on = shut(w, i) && progress(&w.d).0 > mark(n[k].scale.z) } else { |n, k, w, i, _| n[k].on = shut(w, i) && progress(&w.d).0 <= mark(n[k].scale.z) }));
+	} }
+}
+fn mark(z: f32) -> i32 { ((z - 1.0) * 100.0).round() as i32 }
+/// Quello che si acchiappa: Trilli e le stelle cadenti.
+fn toy(b: &mut Maker, name: &str) {
+	fn seen(w: &World, i: usize) -> bool { w.o[i].spr.as_ref().is_some_and(|s| s.on) }
+	let c = b.joint(ROOT, V3::ZERO);
+	b.act(c, Motion::Own(|n, k, w, i, _| n[k].on = seen(w, i)));
+	if name == "fairy" {
+		let f = b.joint(c, p(0.0, -1.9, 0.0));
+		b.man(f, Man { head: "queen", coat: 0x8CE06A, legs: SKIN, shoe: 0x5DBB4A, skirt: true, hold: "wand", ..MAN }, 4.2, 30.0);
+		for s in [-1.0f32, 1.0] {
+			let q = b.glow(&format!("ala di Trilli {s}"), c, p(-0.25, 0.5, 0.4), |k| { k.paint(0xDFF8FF).ell(p(-1.0, 0.9 * s.max(0.3), 0.3), p(1.15, 0.55, 0.08), 5.0).ell(p(-0.8, -0.35, 0.3), p(0.8, 0.4, 0.08), 4.0); });
+			b.act(q, Motion::Own(|n, k, _, _, t| n[k].rot = Q::rot_y(34.0 * (t * 34.0 + k as f32).sin())));
+		}
+		let g = b.joint(c, p(0.0, 0.0, 1.0));
+		b.act(g, Motion::Own(|n, k, _, _, t| n[k].rot = Q::rot_z(-t * 80.0)));
+		for i in 0..6 { let a = i as f32 * PI / 3.0; b.glow("polverina", g, p(2.5 * a.cos(), 2.5 * a.sin(), 0.0), |k| props::star(k.paint(0xFFE86B), 0.5, 0.2)); }
+	} else {
+		let q = b.glow("stella cadente", c, V3::ZERO, |k| props::star(k.paint(0xFFE86B), 2.0, 0.6));
+		b.act(q, Motion::Own(|n, k, _, _, t| n[k].rot = Q::rot_z(24.0 * (t * 3.0).sin())));
+		for i in 0..4 { let y = 2.6 + i as f32 * 1.7; b.glow(&format!("scia {i}"), c, p(if i % 2 == 0 { 0.3 } else { -0.3 }, y, 0.6), |k| props::star(k.paint([0xFFF3A0, 0xFFFFFF, 0xF7B8D8, 0xBFE9FF][i]), 0.95 - i as f32 * 0.18, 0.2)); }
+	}
+}
+/// Il piano inclinato di una rampa, lungo w: assi robuste con un bordo del colore del quadro.
+fn slab(k: &mut MeshKit, n: usize, w: f32) {
+	let l = look(n);
+	let mut r = Seeded::new(n as i32 + w as i32);
+	let half = w / 2.0;
+	let m = max(3.0, round(w / 1.7));
+	let plank = match n { 3 => 0xF7CB3A, 9 => 0xEAF4FC, 80 => 0xE8C79A, 82 => 0xC9CCDC, 10 => 0xF7B8D8, 5 => 0xA8784A, _ => 0xC9955A };
+	for i in to(0.0, m) { k.paint(vary(&mut r, plank, 0.09)).bx(p((i + 0.5) * w / m - half, -0.35, 1.5), p(w / m - 0.1, 0.7, 8.4), 0.14, 2.0); }
+	for z in [-3.0f32, 6.0] { k.shiny(l.leaf, 0.4).bx(p(0.0, -0.7, z), p(w, 1.5, 0.5), 0.2, 2.0); }
+	k.shiny(l.frame, 0.6); for i in to(0.0, round(w / 5.0) + 1.0) { k.ball(-half + 0.7 + i * (w - 1.4) / round(w / 5.0), -0.7, -3.3, 0.3, 3.0); }
 }
 fn index(w: &World, i: usize) -> i32 { if let Kind::Panel(k, _) = w.o[i].kind { k } else { 0 } }
 fn rose_red(w: &World, i: usize) -> bool { w.d.vars[A] >> index(w, i) & 1 == 1 }
@@ -307,6 +416,7 @@ fn arrange(b: &mut Maker, name: &str, o: &Obj) -> bool {
 	macro_rules! d { ($f:expr) => { { let f: fn(&mut MeshKit) = $f; b.part(&format!("arredo {name}"), c, V3::ZERO, f); } } }
 	match name {
 		"bigmushroom" => d!(|k| { k.paint(0xF7EEDC).limb(p(0.0, 0.0, 0.0), p(0.3, 6.6, 0.0), 1.2, 0.9, 12.0).shiny(0xE23B5A, 0.5).lathe(&[v(0.9, 6.0), v(4.2, 6.0), v(4.0, 7.6), v(2.4, 9.4), v(0.0, 10.0)], 26.0).paint(0xF1DCC2).lathe(&[v(0.0, 6.3), v(4.1, 6.0)], 26.0).paint(0xFFFFFF).ball(-1.6, 8.8, -2.3, 0.6, 3.0).ball(1.4, 9.2, -1.7, 0.5, 3.0).ball(3.0, 7.4, -2.4, 0.55, 3.0).ball(-3.4, 7.3, -1.8, 0.45, 3.0).ball(0.1, 7.6, -3.6, 0.6, 3.0).shiny(0x5BB8E8, 0.5).lathe(&[v(0.0, 0.0), v(0.0, 0.0)], 4.0).at(3.2, 0.0, -0.6, 0.0, 0.0, 0.0).paint(0xF7EEDC).limb(V3::ZERO, p(0.0, 2.4, 0.0), 0.5, 0.4, 9.0).shiny(0x5BB8E8, 0.5).lathe(&[v(0.3, 2.2), v(1.7, 2.2), v(1.3, 3.2), v(0.0, 3.8)], 18.0).origin(); }),
+		"fairylamp" => { sway = 2.5; d!(|k| { k.paint(0x4F9A3A).tube(&[p(0.0, 0.0, 0.0), p(0.4, 2.6, 0.0), p(-0.2, 5.2, 0.0), p(-1.4, 5.9, 0.0)], 0.24, 0.12, 7.0).ell(p(0.9, 1.6, 0.0), p(1.0, 0.25, 0.5), 4.0).ell(p(-0.7, 2.6, 0.0), p(0.9, 0.22, 0.5), 4.0).shiny(0xF26AA8, 0.5).lathe(&[v(0.0, 0.0), v(0.1, 0.0)], 8.0); k.at(-1.5, 4.2, 0.0, 0.0, 0.0, 0.0).shiny(0xF7A2D0, 0.5).lathe(&[v(1.25, 0.0), v(0.95, 0.7), v(0.6, 1.5), v(0.0, 1.8)], 16.0).shiny(0xFFF3A0, 0.9).ball(0.0, 0.1, 0.0, 0.55, 4.0); k.origin(); }) }
 		"teatable" => d!(|k| { k.paint(0xFFFFFF).lathe(&[v(5.0, 1.8), v(4.6, 4.2), v(0.0, 4.3)], 24.0).paint(0xE88AB0).lathe(&[v(5.05, 1.7), v(5.0, 2.2)], 24.0); for (x, c) in [(-2.8f32, 0x5E94DB), (0.0, 0xE23B6B), (2.6, 0xF7D04A)] { k.at(x, 4.3, -1.0, 0.0, 0.0, 0.0).shiny(c, 0.7).lathe(&[v(0.0, 0.0), v(0.5, 0.0), v(0.95, 1.0), v(0.85, 1.0)], 14.0).tube(&[p(0.9, 0.8, 0.0), p(1.5, 0.6, 0.0), p(0.8, 0.2, 0.0)], 0.12, 0.1, 5.0); } k.at(1.0, 4.3, 1.6, 0.0, 0.0, 0.0).paint(0xF7EEDC).lathe(&[v(1.6, 0.0), v(1.6, 1.0), v(0.0, 1.05)], 18.0).paint(0xFF9FCB).lathe(&[v(1.65, 0.8), v(1.4, 1.2), v(0.0, 1.25)], 18.0).shiny(0xE23B3B, 0.7).ball(0.0, 1.5, 0.0, 0.35, 3.0).origin().paint(0x8A5BC2).bx(p(-7.0, 2.4, 1.0), p(2.6, 0.5, 2.6), 0.15, 2.0).bx(p(-8.2, 4.8, 1.0), p(0.4, 5.0, 2.8), 0.18, 2.0); for x in [-8.0f32, -6.0] { k.rod(p(x, 0.0, 0.0), p(x, 2.3, 0.0), 0.2, 6.0); } }),
 		"whiterabbit" => { b.man(c, Man { head: "whiterabbit", coat: 0xE2622E, legs: 0x5A6A8A, hold: "wand", wear: "tails", ..MAN }, 6.6, 140.0); }
 		"alice" | "peterpan" | "dorothy" | "pinocchio" | "mowgli" | "peterrabbit" | "nils" | "littlenemo" => {
@@ -502,7 +612,7 @@ pub fn create(w: &World, i: usize, sh: &mut Shapes) -> Model {
 	let mut m = build(w, i, sh);
 	let o = &w.o[i];
 	let crosses = w.d.n != EPILOGUE && match o.kind {
-		Kind::End | Kind::Npc(_) | Kind::Gate { .. } | Kind::Panel(..) | Kind::Watcher | Kind::Hurdle { .. } => true,
+		Kind::End | Kind::Npc(_) | Kind::Gate { .. } | Kind::Panel(..) | Kind::Watcher | Kind::Hurdle { .. } | Kind::Prize { .. } | Kind::Toy(_) => true,
 		Kind::Mover { solid, .. } => !solid,
 		Kind::Still => o.tag == Tag::Enemy,
 		_ => false,
@@ -519,7 +629,7 @@ fn build(w: &World, i: usize, sh: &mut Shapes) -> Model {
 	let sheet = s.sheet.clone();
 	let name = &sheet[2..];
 	let (size, x, stage) = (s.size, o.pos.x - ZERO.x, w.d.n);
-	let look_n = place(stage, x);
+	let look_n = place(stage, o.pos.y - ZERO.y + if name == "ground" { size.y / 2.0 } else { 0.0 }, false);
 	let mut b = Maker::new(o, sh, o.z);
 	let seed = (x.abs() * 3.0 + o.pos.y.abs()) as i32;
 	match &o.kind {
@@ -537,6 +647,8 @@ fn build(w: &World, i: usize, sh: &mut Shapes) -> Model {
 			b.act(q, Motion::Own(|n, k, _, _, t| n[k].rot = Q::rot_y(24.0 * (t * 1.5).sin())));
 			return b.done();
 		}
+		Kind::Prize { item, caged, .. } => { prize(&mut b, *item, *caged, progress(&w.d).1); return b.done(); }
+		Kind::Toy(_) => { toy(&mut b, name); return b.done(); }
 		Kind::Mover { solid: true, .. } => { if lift(&mut b, name, size.x) { return b.done(); } }
 		Kind::Spring(..) => {
 			let c = b.part("fungo a molla", ROOT, V3::ZERO, |k| { k.paint(0xF7EEDC).limb(p(0.0, 0.0, 0.0), p(0.0, 2.2, 0.0), 1.3, 1.1, 12.0).shiny(0x8A5BE0, 0.6).lathe(&[v(1.0, 1.7), v(4.0, 1.8), v(3.8, 2.8), v(2.2, 3.7), v(0.0, 4.0)], 26.0).paint(0xF7F0FF).ball(-1.6, 3.5, -1.8, 0.5, 3.0).ball(1.2, 3.7, -1.2, 0.45, 3.0).ball(2.8, 2.8, -2.0, 0.4, 3.0).ball(-0.2, 3.0, -3.2, 0.5, 3.0); });
@@ -575,17 +687,35 @@ fn build(w: &World, i: usize, sh: &mut Shapes) -> Model {
 		"ground" | "plat" | "wall" | "water" => {
 			b.m.turns = false;
 			match name {
-				"ground" => { let m = (size.x / 16.0).round().max(1.0); let wide = size.x / m; for j in 0..m as i32 { let v = (seed + j * 5) % 3; let q = b.part(&format!("terra {look_n} {v}"), ROOT, p((j as f32 + 0.5) * wide - size.x / 2.0, 0.0, 0.0), |k| land(k, look_n, 16.0, 26.0, v)); b.m.nodes[q].scale = p(wide / 16.0, 1.0, 1.0); } }
+				"ground" => { let m = (size.x / 16.0).round().max(1.0); let wide = size.x / m; for j in 0..m as i32 { let v = (seed + j * 5) % 3; let q = b.part(&format!("terra {look_n} {v} {}", size.y), ROOT, p((j as f32 + 0.5) * wide - size.x / 2.0, 0.0, 0.0), |k| land(k, look_n, 16.0, size.y, v)); b.m.nodes[q].scale = p(wide / 16.0, 1.0, 1.0); } }
 				"plat" => { let v = seed % 3; b.part(&format!("ripiano {look_n} {} {v}", size.x), ROOT, V3::ZERO, |k| shelf(k, look_n, size.x, v)); }
 				"wall" => { let l = look(look_n); let h = round(size.y); b.part(&format!("parete {look_n} {} {h}", size.x), ROOT, V3::ZERO, |k| if look_n == 1 { k.origin(); wall_hedge(k, size.x, h) } else { scenery::bricks(k, size.x, h, -3.4, 6.0, 2.4, max(2.0, round(h / 2.0)), l.brick, l.mortar, seed as f32, None) }); }
 				_ => water(&mut b, look_n, size),
 			}
 			return b.done();
 		}
+		"ramp" => {
+			b.m.turns = false;
+			let (len, a) = (size.len(), size.y.atan2(size.x) / DEG);
+			let q = b.part(&format!("rampa {look_n} {len:.1}"), ROOT, V3::ZERO, |k| slab(k, look_n, len));
+			// i piedi poggiano piatti: il piano passa a metà fra punta e tacco
+			b.turn(q, Q::rot_z(a));
+			b.m.nodes[q].pos.y = 1.5 * (size.y / size.x).abs();
+			return b.done();
+		}
 		"ladder" => { b.m.depth = 1.7; let f = s.frame; b.m.add(b.sh, &format!("scala{f}"), ROOT, V3::ZERO, Mat::Toon, |k| scenery::ladder(k, f as f32)); return b.done(); }
 		"tornado" => {
 			b.m.turns = false;
 			for j in 0..9 { let f = j as f32 / 8.0; let r = lerp(1.6, size.x / 2.0 + 1.0, f); let q = b.part(&format!("vortice {j}"), ROOT, p(0.0, f * size.y, 1.5), |k| { for a in to(0.0, 11.0) { let q = a * PI * 2.0 / 11.0; k.paint(if a % 3.0 == 0.0 { 0xE4E8F0 } else { 0xB4BCCB }).ell(p(r * cos(q), 0.5 * sin(q * 2.0), r * 0.7 * sin(q)), p(r * 0.36, size.y * 0.035, r * 0.2), 3.0); } }); b.act(q, Motion::Own(|n, k, _, _, t| { let f = k as f32; n[k].rot = Q::rot_y(-(t * (420.0 - f * 22.0)) % 360.0); n[k].pos.x = 1.0 * (t * 3.0 + f * 0.7).sin(); })); }
+			return b.done();
+		}
+		"surface" => { // la superficie del mare vista da sotto e da sopra: solo le onde, dietro ai giocatori
+			b.m.turns = false;
+			let m = (size.x / 8.0).round().max(1.0);
+			for row in 0..3 { for j in 0..m as i32 {
+				let q = b.part(&format!("pelo dell'acqua {row}"), ROOT, p((j as f32 + 0.5) * 8.0 - size.x / 2.0, 0.0, 4.4 + row as f32 * 4.0), |k| for i in to(0.0, 4.0) { k.shiny(0x6FC5E6, 0.9).ell(p(-3.0 + i * 2.0, 0.0, 0.0), p(1.35, 0.55, 1.6), 4.0).paint(0xF4FDFF).ell(p(-3.0 + i * 2.0, 0.45, -0.6), p(0.8, 0.14, 0.4), 3.0); });
+				b.act(q, Motion::Own(|n, k, _, _, t| { n[k].pos.y += 0.3 * (t * 1.9 + n[k].pos.x * 0.35 + n[k].pos.z).sin(); n[k].pos.x += 0.35 * (t * 0.9 + n[k].pos.z).sin(); }));
+			} }
 			return b.done();
 		}
 		"stars" => {
