@@ -19,6 +19,8 @@ fatto con Unity, allora alla versione 4.x. Lo studio di produzione si chiamava *
 Finito il corso, il gioco è rimasto dimenticato sul mio hard disk per una dozzina d'anni, con molte idee ancora non implementate e un solo livello. Poi l'ho ritrovato e mi sono chiesto se si potesse ancora far partire. La risposta è in questo repository, che contiene **lo stesso gioco in tre versioni**: prima portato all'Unity di oggi, aggiunta la possibilità di giocare con lo smartphone tramite il QR-Code, poi ridisegnato in 3D, infine riscritto da capo in Rust, senza Unity.
 Il lavoro di recupero è stato realizzato con il **fondamentale supporto di Claude Code**, che ha gestito integralmente gli aspetti tecnici legati alle conversioni e alle successive evolutive.
 
+Com'è andata, richiesta per richiesta, è raccontato in **[i prompt e il diario delle decisioni](docs/diary.it.md)**: che cosa è stato chiesto, che cosa è stato scelto e perché, che cosa è andato storto.
+
 | 2014, Unity 4 | Unity 6, 2D |
 |:---:|:---:|
 | ![La versione originale](docs/originale-2014.jpg) | ![La versione migrata](docs/unity6-2d.jpg) |
