@@ -45,22 +45,19 @@ Il livello è pieno di omaggi ai classici da sala giochi. Alcune armi, invece, r
 
 ### Comandi
 
-| | Tastiera | Gamepad | Telecomando Fire TV |
-|---|---|---|---|
-| Muoversi, salire e scendere | Frecce | Levetta o croce | Anello |
-| Saltare | Spazio | A | OK o Play/Pausa |
-| Usare l'arma | Invio | X o grilletto destro | Avanti veloce |
-| Cambiare arma | Tab | Y o grilletto sinistro | Indietro veloce |
-| Vedere tutto il quadro, e tornare al personaggio | M | Start | Menu |
-| Ripartire dal quadro, dopo essere morti | R o clic | A | OK |
-| Ripartire dall'inizio, dopo essere morti | N o clic | A, dopo averlo scelto | OK, dopo averlo scelto |
-| Ricominciare, a gioco finito | R o clic | Start (A sul Fire TV) | OK |
-| Uscire | Esc | Select (Indietro) | Indietro |
+| | Tastiera | Gamepad | Telecomando Fire TV | Nintendo Switch |
+|---|---|---|---|---|
+| Muoversi, salire e scendere | Frecce | Levetta o croce | Anello | Levetta sinistra o frecce |
+| Saltare | Spazio | A | OK o Play/Pausa | A o B |
+| Usare l'arma | Invio | X o grilletto destro | Avanti veloce | Y o ZR |
+| Cambiare arma | Tab | Y o grilletto sinistro | Indietro veloce | X o ZL |
+| Vedere tutto il quadro, e tornare al personaggio | M | Start | Menu | + |
+| Ripartire dal quadro, dopo essere morti | R o clic | A | OK | A |
+| Ripartire dall'inizio, dopo essere morti | N o clic | A, dopo averlo scelto | OK, dopo averlo scelto | A, dopo averlo scelto |
+| Ricominciare, a gioco finito | R o clic | Start (A sul Fire TV) | OK | A |
+| Uscire | Esc | Select (Indietro) | Indietro | - |
 
-Sulla Nintendo Switch: levetta sinistra o frecce, **A** o **B** per saltare, **Y** o **ZR** per l'arma, **X** o **ZL** per cambiarla, **+** per
-vedere tutto il quadro, **-** per uscire. Lo schermo a tocco funziona come sul telefono.
-
-Sul telefono compaiono i pulsanti sullo schermo. Sul Fire TV il controller Bluetooth si abbina dalle impostazioni del
+Sul telefono compaiono i pulsanti sullo schermo; sulla Switch anche, appena lo si tocca. Sul Fire TV il controller Bluetooth si abbina dalle impostazioni del
 televisore: non serve configurare nulla nel gioco.
 
 In partita **Esc** apre il cartello *Wake up?*, «Ti svegli?», e intanto il sogno si ferma: si può continuare a sognare, tornare al

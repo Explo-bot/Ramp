@@ -44,27 +44,24 @@ The level is full of tributes to the arcade classics. Some weapons, on the other
 
 ### Controls
 
-| | Keyboard | Gamepad | Fire TV remote |
-|---|---|---|---|
-| Move, climb up and down | Arrow keys | Stick or D-pad | Ring |
-| Jump | Space | A | OK or Play/Pause |
-| Use the weapon | Enter | X or right trigger | Fast forward |
-| Switch weapon | Tab | Y or left trigger | Rewind |
-| See the whole level, and go back to the character | M | Start | Menu |
-| Restart from the level, after dying | R or click | A | OK |
-| Restart from the beginning, after dying | N or click | A, after selecting it | OK, after selecting it |
-| Play again, once the game is over | R or click | Start (A on Fire TV) | OK |
-| Exit | Esc | Select (Back) | Back |
+| | Keyboard | Gamepad | Fire TV remote | Nintendo Switch |
+|---|---|---|---|---|
+| Move, climb up and down | Arrow keys | Stick or D-pad | Ring | Left stick or arrows |
+| Jump | Space | A | OK or Play/Pause | A or B |
+| Use the weapon | Enter | X or right trigger | Fast forward | Y or ZR |
+| Switch weapon | Tab | Y or left trigger | Rewind | X or ZL |
+| See the whole level, and go back to the character | M | Start | Menu | + |
+| Restart from the level, after dying | R or click | A | OK | A |
+| Restart from the beginning, after dying | N or click | A, after selecting it | OK, after selecting it | A, after selecting it |
+| Play again, once the game is over | R or click | Start (A on Fire TV) | OK | A |
+| Exit | Esc | Select (Back) | Back | - |
 
 During a game **Esc** opens the *Wake up?* panel, and meanwhile the dream stops: you can keep dreaming, go back to the menu or close
 the game. Press it again and you pick up where you left off. In the main menu it closes the game. On Fire TV the Back button on the
 remote does the same, and the menu also has an *Exit the game* button. With Jack in the same level nothing stops while you decide, and
 if John is the one who leaves, Jack's game ends too.
 
-On Nintendo Switch: left stick or arrows, **A** or **B** to jump, **Y** or **ZR** for the weapon, **X** or **ZL** to switch it, **+** for the
-whole level, **-** to exit. The touch screen works like the phone's.
-
-On the phone the buttons appear on the screen. On Fire TV the Bluetooth controller is paired from the TV settings: there is nothing
+On the phone the buttons appear on the screen; on Switch too, as soon as you touch it. On Fire TV the Bluetooth controller is paired from the TV settings: there is nothing
 to configure in the game.
 
 The M key, leaving with Esc, the choice after dying and the levels from the second one onwards exist only in the Rust version.
