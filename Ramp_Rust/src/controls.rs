@@ -117,6 +117,21 @@ pub const DIGITS: [[KeyCode; 2]; 10] = [
 	[KeyCode::Key7, KeyCode::Kp7], [KeyCode::Key8, KeyCode::Kp8], [KeyCode::Key9, KeyCode::Kp9],
 ];
 
+/// Tenere premuto M (o Start, Menu, MAP) apre la modalità debug.
+const LONG: f64 = 3.0;
+#[derive(Default)]
+pub struct Hold { since: Option<f64>, done: bool }
+impl Hold {
+	/// Vero una volta sola, quando il tasto è rimasto giù abbastanza.
+	pub fn read(&mut self, down: bool, now: f64) -> bool {
+		if !down { *self = Hold::default(); return false; }
+		let since = *self.since.get_or_insert(now);
+		if self.done || now - since < LONG { return false; }
+		self.done = true;
+		true
+	}
+}
+
 pub struct Controls {
 	pad: pad::Pad,
 	keys: HashSet<KeyCode>,
@@ -129,9 +144,14 @@ pub struct Controls {
 	pub pressed: u32,
 	back: bool,
 	pub back_hit: bool,
+	hold: Hold,
+	/// M è rimasto premuto abbastanza da aprire la modalità debug.
+	pub unlocked: bool,
+	/// Si ignora tutto finché non si lascia ogni tasto: quello che ha scelto una voce non fa anche saltare.
+	pub quiet: bool,
 }
 impl Controls {
-	pub fn new() -> Controls { Controls { pad: pad::Pad::new(), keys: HashSet::new(), hit: vec![], touches: HashMap::new(), tapped: vec![], touched: crate::web::touch_device(), held: 0, screen: 0, pressed: 0, back: false, back_hit: false } }
+	pub fn new() -> Controls { Controls { pad: pad::Pad::new(), keys: HashSet::new(), hit: vec![], touches: HashMap::new(), tapped: vec![], touched: crate::web::touch_device(), held: 0, screen: 0, pressed: 0, back: false, back_hit: false, hold: Hold::default(), unlocked: false, quiet: false } }
 	pub fn key(&mut self, k: KeyCode, down: bool) { if down { self.keys.insert(k); self.hit.push(k); } else { self.keys.remove(&k); } }
 	pub fn touch(&mut self, id: u64, at: Option<V2>, start: bool) {
 		self.touched = true;
@@ -153,13 +173,17 @@ impl Controls {
 		let back = pad & BACK != 0 || !playing && pad & CANCEL != 0;
 		self.back_hit = back && !self.back;
 		self.back = back;
-		let pad = pad & 0xFF;
+		// sulla Switch si salta anche con B, che nei menu torna indietro
+		let pad = (if crate::web::NX && playing && pad & CANCEL != 0 { pad | JUMP } else { pad }) & 0xFF;
 		// ogni fonte per conto suo: tenere premuto un tasto non copre il pulsante del gamepad
 		let now = (keys | self.screen) | pad << 8;
 		self.pressed = now & !self.held;
 		self.held = now;
 		let all = (now | now >> 8) & 0xFF;
 		let new = (self.pressed | self.pressed >> 8) & 0xFF;
+		self.unlocked = self.hold.read(all & START != 0, miniquad::date::now());
+		self.quiet &= all != 0;
+		if self.quiet { return Input { digit, ..Input::default() }; }
 		let b = |m: u32| all & m != 0;
 		Input { left: b(LEFT), right: b(RIGHT), up: b(UP), down: b(DOWN), jump: b(JUMP), fire: new & FIRE != 0, switch: new & SWITCH != 0, overview: new & START != 0 && new & FIRE == 0, digit }
 	}

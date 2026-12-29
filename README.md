@@ -7,9 +7,10 @@
 ![Ramp! in its Rust version](docs/rust-birra.jpg)
 
 **[⬇ Download Ramp! for Windows](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp!%20Rust.exe)** (21 MB): a single file, nothing to install.<br>
-**[⬇ Download Ramp! for Amazon Fire TV](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk)** (APK, 37 MB): [how to install it](#installing-the-apk-on-fire-tv).
+**[⬇ Download Ramp! for Amazon Fire TV](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk)** (APK, 37 MB): [how to install it](#installing-the-apk-on-fire-tv).<br>
+**[⬇ Download Ramp! for Nintendo Switch](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp.nro)** (homebrew, 27 MB), for consoles that can run homebrew: [how to install it](#homebrew-for-nintendo-switch).
 
-Both are the Rust version, and both include the one that runs in your phone's browser.
+They are all the Rust version, and they all include the one that runs in your phone's browser.
 
 ## The story
 
@@ -60,22 +61,29 @@ the game. Press it again and you pick up where you left off. In the main menu it
 remote does the same, and the menu also has an *Exit the game* button. With Jack in the same level nothing stops while you decide, and
 if John is the one who leaves, Jack's game ends too.
 
+On Nintendo Switch: left stick or arrows, **A** or **B** to jump, **Y** or **ZR** for the weapon, **X** or **ZL** to switch it, **+** for the
+whole level, **-** to exit. The touch screen works like the phone's.
+
 On the phone the buttons appear on the screen. On Fire TV the Bluetooth controller is paired from the TV settings: there is nothing
 to configure in the game.
 
 The M key, leaving with Esc, the choice after dying and the levels from the second one onwards exist only in the Rust version.
 
-To try out the first level on a PC there is the `debug` option (used by [`Ramp! Rust debug.bat`](Ramp_Rust/Build/Ramp!%20Rust%20debug.bat), to be kept next to the exe): the `0` key shows
+To try out the levels there is a debug mode. In every Rust version **hold down for three seconds** the button that shows the whole level
+(M, Start, Menu on the remote, MAP on the phone, + on Switch): a list opens, to be browsed with up and down and confirmed with the jump
+button, or tapped. On a keyboard the number keys work too. In the main menu the same button turns the mode on and off.
+
+On a PC there is also the `debug` option (used by [`Ramp! Rust debug.bat`](Ramp_Rust/Build/Ramp!%20Rust%20debug.bat), to be kept next to the exe): the `0` key shows
 and hides the list of keys; `1` to `4` take you to the cubes, the platform before the pig, the one with the space invaders
 and the final door; `5` to `8` add a coin, a starship, a rock and invulnerability. In the other levels
 the list changes, and a number after `debug` starts the game right there: `"Ramp! Rust.exe" debug 4` opens level 4, the Oz one.
 
 ### Two players
 
-- **Two PCs** on the same network: one chooses *John waits for Jack*, the other *Join a game with Jack*.
-- **PC or Fire TV and phone**: scan the QR code in the menu and play as Jack in the browser, with nothing to install. The page is
+- **Two PCs** on the same network: one chooses *John waits for Jack*, the other *Join a game with Jack*. It also works if John is already playing.
+- **PC, Fire TV or Switch and phone**: scan the QR code in the menu and play as Jack in the browser, with nothing to install. The page is
   served by the game itself, so the phone must be on the **same Wi-Fi**.
-- **PC and Fire TV**, with the Rust version, find each other just like two PCs.
+- **PC, Fire TV and Switch**, with the Rust version, find each other just like two PCs.
 
 In the Rust version Jack joins the level John is in, but from then on each goes their own way: whoever dies and restarts from the
 beginning does not drag the other along, who carries on from the level they had reached. Whoever falls behind can catch up.
@@ -215,7 +223,7 @@ The 2014 level, a tribute to the arcades of the '80s. Among diamonds, ACME crate
 |---|---|---|
 | [`Ramp_Unity6`](Ramp_Unity6) | The original converted to today's Unity | Unity 6.7 (`6000.7.1f1`), 2D graphics |
 | [`Ramp_3D`](Ramp_3D) | The same Unity project, with 3D graphics | Unity 6.7 (`6000.7.1f1`), 3D models built by code |
-| [`Ramp_Rust`](Ramp_Rust) | The 3D game rewritten, without Unity | Rust, OpenGL, WebAssembly; Windows and Fire TV |
+| [`Ramp_Rust`](Ramp_Rust) | The 3D game rewritten, without Unity | Rust, OpenGL, WebAssembly; Windows, Fire TV and Switch |
 
 ### 1. Ramp_Unity6: converting the original
 
@@ -240,7 +248,7 @@ This is the 3D version rewritten from scratch in Rust, **without Unity and witho
 networking and menus are in the repository, and rely only on a few small open libraries for window, sound, gamepad, fonts and
 images. Level and animations were exported from the Unity project, and movements are compared with those measured
 there. The result is a single executable of about 21 MB, music included, against the more than 130 MB of a Unity build.
-The same code becomes WebAssembly for the phone's browser and an APK for Amazon Fire TV.
+The same code becomes WebAssembly for the phone's browser, an APK for Amazon Fire TV and a homebrew program for Nintendo Switch.
 
 It is also the most polished one. Compared with the other two:
 
@@ -268,6 +276,7 @@ provided ready to use; the two Unity versions have to be built.
 - Windows: [`Ramp! Rust.exe`](Ramp_Rust/Build/Ramp!%20Rust.exe). It is not signed, so on the first run Windows may ask for
   confirmation.
 - Fire TV: [`Ramp-FireTV.apk`](Ramp_Rust/Build/Ramp-FireTV.apk).
+- Nintendo Switch: [`Ramp.nro`](Ramp_Rust/Build/Ramp.nro).
 
 ### Installing the APK on Fire TV
 
@@ -285,6 +294,16 @@ second-generation Fire TV Stick, stop at OpenGL ES 2.
 
 Alternatively, from a PC with `adb` and *ADB debugging* enabled on the TV: `adb connect <Fire TV address>` and then
 `adb install -r Ramp-FireTV.apk`.
+
+### Homebrew for Nintendo Switch
+
+You need a console that can already run homebrew. Copy `Ramp.nro` into the `switch` folder of the SD card and open it from the Homebrew
+Menu. If something goes wrong the reason is written to `switch/Ramp.log`.
+
+> Not tried on a real console yet: the same program was only tried on a PC, compiled for Linux, with game, sound, networking and phone page.
+
+It is built with `costruisci-switch.ps1`, after `costruisci.ps1`. You need Docker: the game becomes WebAssembly, `wasm2c` translates it to C,
+and the free [devkitPro](https://devkitpro.org) tools make the `.nro`.
 
 ### Rust
 

@@ -1,7 +1,7 @@
 # Ramp! in Rust
 
 Lo stesso gioco della versione 3D (`Ramp_3D`), senza Unity: un solo programma in Rust, che diventa l'exe per
-Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
+Windows, il WebAssembly per il browser, l'APK per Amazon Fire TV e il programma homebrew per Nintendo Switch.
 
 - **Giocare**: `Build\Ramp! Rust.exe`. È un file solo: non si installa e si può copiare dove si vuole.
 - **In due**: dal menu `John waits for Jack` su un PC e `Join a game with Jack` sull'altro, oppure si inquadra il
@@ -27,7 +27,10 @@ Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
   diversi; quando chi è rimasto indietro raggiunge l'altro, si ritrovano nella stessa partita.
 - **A gioco finito** compare il pulsante per ricominciare: `R`, un clic o un tocco, Start sul gamepad, OK sul televisore.
   In due riparte solo chi lo preme, senza ricollegarsi.
-- **Debug**: avviando `Build\Ramp! Rust debug.bat`, o l'exe con l'opzione `debug`, i tasti numerici servono a provare il
+- **Debug dappertutto**: tenendo premuto per 3 secondi il tasto che mostra tutto il quadro (M, Start, Menu sul telecomando, MAP sul telefono,
+  + sulla Switch) si apre l'elenco qui sotto, da scorrere con su e giù e confermare con il tasto del salto, oppure da toccare. Dopo uno
+  spostamento l'elenco si chiude, dopo un oggetto resta aperto. Nel menu iniziale lo stesso tasto accende e spegne la modalità.
+- **Debug su PC**: avviando `Build\Ramp! Rust debug.bat`, o l'exe con l'opzione `debug`, i tasti numerici servono a provare il
   livello. `0` mostra l'elenco dei tasti sullo schermo, e premuto di nuovo lo toglie. `1` porta al cubo, `2` alla piattaforma
   prima del maiale con le frecce, `3` a quella degli invasori spaziali, `4` accanto alla porta finale. `5` aggiunge una
   moneta, `6` un'astronave, `7` un sasso, `8` l'invulnerabilità, fino a 8 oggetti. Ombrello, botte e bomba non ci sono:
@@ -37,6 +40,9 @@ Windows, il WebAssembly per il browser e l'APK per Amazon Fire TV.
 - **Fire TV** (`Build\Ramp-FireTV.apk`): controller Bluetooth come sopra. Telecomando: anello, OK o Play salta, Avanti
   veloce usa l'arma, Indietro veloce la cambia, Menu mostra tutto il quadro. OK premuto appena lasciato l'anello salta in quella direzione.
   Indietro chiede se uscire; dal menu chiude il gioco, come il pulsante «Exit the game».
+- **Nintendo Switch** (`Build\Ramp.nro`, solo per console che possono eseguire homebrew): si copia nella cartella `switch` della scheda SD e
+  si apre dall'Homebrew Menu. Levetta sinistra o frecce, A o B salta, Y o ZR usa l'arma, X o ZL la cambia, + mostra tutto il quadro, - per
+  uscire; nei menu A sceglie e B torna indietro. Gli errori finiscono in `switch/Ramp.log`. Non è ancora stato provato su una console vera.
 
 ## Diverso dalle versioni Unity
 
@@ -54,6 +60,13 @@ APK per Fire TV, dopo il comando precedente (gli strumenti che servono sono elen
 
     rustup target add armv7-linux-androideabi aarch64-linux-android
     .\costruisci-apk.ps1
+
+`Ramp.nro` per la Switch, sempre dopo `costruisci.ps1` e con Docker acceso (il compilatore sta in un contenitore):
+
+    .\costruisci-switch.ps1
+
+Il gioco diventa WebAssembly, come per il browser; `wasm2c` lo traduce in C, e `switch/main.c` fa quello che nel browser fa il JavaScript. Lo
+stesso codice si compila anche per Linux e si prova senza console: `switch/prova.sh`.
 
 Comandi e menu del televisore si provano anche sul PC con `$env:RUSTFLAGS = '--cfg tv'; cargo run`.
 
@@ -74,6 +87,7 @@ Prove automatiche (regole, fisica e rete): `cargo test`
 | `net.rs`, `session.rs`, `qr.rs` | collegamento WebSocket, server della pagina, ricerca, partita in due, codice QR |
 | `menu.rs`, `controls.rs`, `audio.rs`, `app.rs` | menu, comandi, suoni, ciclo del gioco |
 | `web/` | pagina e JavaScript per il browser |
+| `net_switch.rs`, `switch/` | la rete senza thread, il programma C sotto al gioco e gli script per la Switch |
 | `android/` | attività Java, manifesto e immagini dell'APK |
 | `musica/` | programma (Node) che compone la musica del cabinato, «La banda storta», e altri due brani originali; `quadri.cjs` compone le musiche dei dieci quadri nuovi |
 

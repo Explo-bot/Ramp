@@ -4,7 +4,7 @@
 
 pub enum Event { Open, Data(Vec<u8>), Closed }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(web)]
 mod web {
 	use super::Event;
 	#[link(wasm_import_module = "env")]
@@ -35,14 +35,24 @@ mod web {
 	}
 	impl Drop for Link { fn drop(&mut self) { unsafe { ramp_ws_close() } } }
 }
-#[cfg(target_arch = "wasm32")]
+#[cfg(web)]
 pub use web::*;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use pc::*;
+#[cfg(switch)]
+#[path = "net_switch.rs"]
+mod switch;
+#[cfg(switch)]
+pub use switch::*;
+#[cfg(not(web))]
+pub use shared::*;
+
 #[cfg(not(target_arch = "wasm32"))]
 mod pc {
 	use super::Event;
+	use super::shared::*;
+	use std::borrow::Cow;
 	use std::collections::HashMap;
 	use std::io::{self, Read, Write};
 	use std::net::*;
@@ -51,13 +61,6 @@ mod pc {
 	use std::sync::Arc;
 	use std::thread;
 	use std::time::{Duration, Instant};
-
-	/// Porta (TCP) della pagina web e della partita; la ricerca usa quella dopo (UDP).
-	pub const PORT: u16 = 21170;
-	const QUESTION: &[u8] = b"RAMP-RUST?";
-	const ANSWER: &[u8] = b"RAMP-RUST!";
-	const MAX_FRAME: usize = 1 << 20;
-	const MAX_REQUEST: usize = 8192;
 
 	/// Un collegamento WebSocket. Legge e scrive su due thread suoi: il gioco non aspetta mai la rete.
 	pub struct Link { tx: Option<Sender<Vec<u8>>>, rx: Receiver<Event>, waiting: Arc<AtomicUsize>, closed: bool }
@@ -139,22 +142,7 @@ mod pc {
 		std::array::from_fn(|i| if i < 8 { a[i] } else { b[i - 8] })
 	}
 
-	fn write_frame(w: &mut impl Write, kind: u8, data: &[u8], mask: bool) -> io::Result<()> {
-		let mut b = Vec::with_capacity(data.len() + 14);
-		b.push(0x80 | kind);
-		let m = if mask { 0x80 } else { 0 };
-		match data.len() {
-			n @ 0..=125 => b.push(m | n as u8),
-			n @ 126..=65535 => { b.push(m | 126); b.extend((n as u16).to_be_bytes()); }
-			n => { b.push(m | 127); b.extend((n as u64).to_be_bytes()); }
-		}
-		if mask {
-			let r = random16();
-			b.extend(&r[..4]);
-			b.extend(data.iter().enumerate().map(|(i, c)| c ^ r[i % 4]));
-		} else { b.extend(data); }
-		w.write_all(&b)
-	}
+	fn write_frame(w: &mut impl Write, kind: u8, data: &[u8], mask: bool) -> io::Result<()> { w.write_all(&frame(kind, data, mask.then(random16))) }
 
 	fn read_loop(r: &mut TcpStream, mut pongs: TcpStream, client: bool, out: &Sender<Event>) -> io::Result<()> {
 		let bad = || io::Error::from(io::ErrorKind::InvalidData);
@@ -232,12 +220,13 @@ mod pc {
 			if self.search.is_some() { return; }
 			self.search = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, PORT + 1)).ok().filter(|s| s.set_nonblocking(true).is_ok());
 		}
-		pub fn answer(&self) {
+		/// Risponde a chi cerca, se c'è ancora posto.
+		pub fn answer(&self, room: bool) {
 			let Some(s) = &self.search else { return };
 			let mut b = [0; 64];
 			for _ in 0..32 {
 				match s.recv_from(&mut b) {
-					Ok((n, from)) if &b[..n] == QUESTION => { let _ = s.send_to(&[ANSWER, self.id.as_bytes()].concat(), from); }
+					Ok((n, from)) if room && &b[..n] == QUESTION => { let _ = s.send_to(&[ANSWER, self.id.as_bytes()].concat(), from); }
 					Ok(_) => {}
 					Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
 					Err(_) => {}
@@ -252,89 +241,72 @@ mod pc {
 		s.set_read_timeout(Some(Duration::from_secs(10)))?;
 		s.set_write_timeout(Some(Duration::from_secs(30)))?;
 		let request = read_head(&mut s)?;
-		let header = |name: &str| request.lines().skip(1).filter_map(|l| l.split_once(':')).find(|(k, _)| k.trim().eq_ignore_ascii_case(name)).map(|(_, v)| v.trim());
-		let first: Vec<&str> = request.lines().next().unwrap_or("").split(' ').collect();
-		let head = |s: &mut TcpStream, status: &str, more: &str| write!(s, "HTTP/1.1 {status}\r\n{more}Connection: close\r\n\r\n");
-		if first.len() != 3 || (first[0] != "GET" && first[0] != "HEAD") { return head(&mut s, "405 Method Not Allowed", "Content-Length: 0\r\n"); }
-		let path = first[1].split('?').next().unwrap();
-		if path == "/ws" {
-			// una pagina di un altro sito aperta sullo stesso telefono non può entrare in partita
-			let host = header("Host").unwrap_or("");
-			let own = header("Origin").is_none_or(|o| o.split_once("://").is_some_and(|(_, h)| h.eq_ignore_ascii_case(host)));
-			let (Some(key), true) = (header("Sec-WebSocket-Key"), own) else { return head(&mut s, "403 Forbidden", "Content-Length: 0\r\n") };
-			write!(s, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n", accept_key(key))?;
-			let _ = games.send(Link::start(s, false)?);
-			return Ok(());
-		}
-		if path == "/problem" {
-			let _ = say.send(format!("Problem on the phone:\n{}", plain(first[1].split_once('?').map_or("", |q| q.1))));
-			return head(&mut s, "204 No Content", "");
-		}
-		let path = if path == "/" { "/index.html" } else { path };
-		let Some(p) = pages.iter().find(|p| p.path == path) else { return head(&mut s, "404 Not Found", "Content-Length: 0\r\n") };
-		if path == "/index.html" { let _ = say.send(format!("Phone found: tap PLAY JACK\n{}", s.peer_addr()?.ip())); }
-		// il telefono tiene i file, ma chiede ogni volta se sono cambiati
-		let tag = format!("\"{:x}-{:x}\"", hash(p.data), p.data.len());
-		let cache = format!("Cache-Control: no-cache\r\nETag: {tag}\r\n");
-		if header("If-None-Match").is_some_and(|t| t.contains(&tag)) { return head(&mut s, "304 Not Modified", &cache); }
-		head(&mut s, "200 OK", &format!("Content-Type: {}\r\n{}Content-Length: {}\r\n{cache}", p.kind, if p.gzip { "Content-Encoding: gzip\r\n" } else { "" }, p.data.len()))?;
-		if first[0] == "GET" { s.write_all(p.data)?; }
+		let r = answer(&request, &s.peer_addr()?.ip().to_string(), |path| pages.iter().find(|p| p.path == path).map(|p| (p.kind, p.gzip, Cow::Borrowed(p.data))));
+		if let Some(m) = r.news { let _ = say.send(m); }
+		s.write_all(r.head.as_bytes())?;
+		if r.game { let _ = games.send(Link::start(s, false)?); return Ok(()); }
+		if r.body.is_empty() { return Ok(()); }
+		s.write_all(&r.body)?;
 		s.shutdown(Shutdown::Write)?;
 		let _ = s.read(&mut [0; 64]); // aspetta che il telefono abbia ricevuto tutto prima di chiudere
 		Ok(())
 	}
 
-	/// Testo arrivato in un indirizzo (%20 ...): solo caratteri semplici e poche righe.
-	pub fn plain(q: &str) -> String {
-		let (b, mut i, mut t) = (q.as_bytes(), 0, String::new());
-		while i < b.len() && t.len() < 90 {
-			let hex = if b[i] == b'%' { q.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) } else { None };
-			let c = hex.unwrap_or(b[i]);
-			i += if hex.is_some() { 3 } else { 1 };
-			t.push(if (32..127).contains(&c) { c as char } else { ' ' });
-			if t.len() == 45 { t.push('\n'); }
-		}
-		t
-	}
-	fn hash(d: &[u8]) -> u64 { d.iter().fold(0xcbf29ce484222325, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)) }
-
 	// ---- ricerca delle partite ----
 
-	/// Chi cerca manda una domanda a tutti, chi ospita risponde.
-	pub struct Search { socket: UdpSocket, next: Instant, pub end: Instant, found: HashMap<Vec<u8>, String> }
-	impl Search {
-		pub fn new() -> Option<Search> {
-			let socket = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)).ok()?;
+	/// Chi cerca manda una domanda a tutti, chi ospita risponde. La domanda parte da ogni scheda di rete con il suo indirizzo,
+	/// così arriva nella sottorete giusta; se nessuno si fa vivo si bussa a una porta per volta, perché certi router
+	/// non portano i messaggi per tutti dal Wi-Fi al cavo.
+	pub struct Search { ways: Vec<Way>, next: Instant, knock: Instant, pub end: Instant, found: HashMap<Vec<u8>, (usize, String)> }
+	/// Una strada per cercare: la presa di una scheda, gli indirizzi per tutti e quelli dei singoli vicini.
+	struct Way { socket: UdpSocket, all: Vec<Ipv4Addr>, near: Vec<Ipv4Addr> }
+	impl Way {
+		fn new(from: Ipv4Addr, all: Vec<Ipv4Addr>, near: Vec<Ipv4Addr>) -> Option<Way> {
+			let socket = UdpSocket::bind((from, 0)).ok()?;
 			socket.set_broadcast(true).ok()?;
 			socket.set_nonblocking(true).ok()?;
+			Some(Way { socket, all, near })
+		}
+	}
+	impl Search {
+		pub fn new() -> Option<Search> {
+			let mut ways = vec![];
+			for c in cards_in_order() {
+				// solo nella rete di casa si bussa a tutti, non in quelle virtuali
+				ways.extend(Way::new(c.ip, vec![c.everyone(), Ipv4Addr::BROADCAST], if c.router && c.real { c.neighbours() } else { vec![] }));
+			}
+			ways.extend(Way::new(Ipv4Addr::UNSPECIFIED, vec![Ipv4Addr::LOCALHOST, Ipv4Addr::BROADCAST], vec![]));
+			if ways.is_empty() { return None; }
 			let now = Instant::now();
-			Some(Search { socket, next: now, end: now + Duration::from_secs(2), found: HashMap::new() })
+			Some(Search { ways, next: now, knock: now + Duration::from_millis(900), end: now + Duration::from_millis(2500), found: HashMap::new() })
 		}
 		pub fn update(&mut self) {
 			let now = Instant::now();
 			if now >= self.next {
 				self.next = now + Duration::from_millis(400);
-				let mut to = vec![Ipv4Addr::LOCALHOST, Ipv4Addr::BROADCAST];
-				to.extend(cards().iter().map(|c| Ipv4Addr::from(u32::from(c.ip) | !u32::from(c.mask))));
-				for a in to { let _ = self.socket.send_to(QUESTION, (a, PORT + 1)); }
+				for w in &self.ways { for a in &w.all { let _ = w.socket.send_to(QUESTION, (*a, PORT + 1)); } }
+			}
+			if now >= self.knock && self.found.is_empty() {
+				for w in &mut self.ways { let n = w.near.len().min(16); for a in w.near.drain(..n) { let _ = w.socket.send_to(QUESTION, (a, PORT + 1)); } }
 			}
 			let mut b = [0; 128];
-			for _ in 0..64 {
-				match self.socket.recv_from(&mut b) {
-					// la stessa partita può rispondere da più schede di rete
-					Ok((n, from)) => if let Some(id) = b[..n].strip_prefix(ANSWER) { self.found.entry(id.to_vec()).or_insert(from.ip().to_string()); },
-					Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
-					Err(_) => {} // un computer interrogato non ha la porta aperta: normale
+			for (rank, w) in self.ways.iter().enumerate() {
+				for _ in 0..64 {
+					match w.socket.recv_from(&mut b) {
+						// la stessa partita può rispondere da più schede: vale l'indirizzo sulla rete di casa
+						Ok((n, from)) => if let Some(id) = b[..n].strip_prefix(ANSWER) {
+							let f = self.found.entry(id.to_vec()).or_insert((usize::MAX, String::new()));
+							if rank < f.0 { *f = (rank, from.ip().to_string()); }
+						},
+						Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
+						Err(_) => {} // un computer interrogato non ha la porta aperta: normale
+					}
 				}
 			}
 		}
 		pub fn done(&self) -> bool { Instant::now() > self.end }
-		pub fn games(&self) -> Vec<String> { let mut g: Vec<String> = self.found.values().cloned().collect(); g.sort(); g }
+		pub fn games(&self) -> Vec<String> { let mut g: Vec<String> = self.found.values().map(|f| f.1.clone()).collect(); g.sort(); g }
 	}
-
-	/// Scheda di rete collegata.
-	#[derive(Debug)]
-	struct Card { ip: Ipv4Addr, mask: Ipv4Addr, router: bool, real: bool }
 
 	#[cfg(windows)]
 	fn cards() -> Vec<Card> {
@@ -378,6 +350,16 @@ mod pc {
 		match a.ip() { std::net::IpAddr::V4(ip) => Some(ip), _ => None }
 	}
 
+	/// Le schede di rete, per prima quella di casa: Ethernet o Wi-Fi, collegata a un router, meglio se è quella che usa il sistema.
+	fn cards_in_order() -> Vec<Card> {
+		let default = default_address();
+		let mut c = cards();
+		c.sort_by_key(|c| (!(c.router && c.real), Some(c.ip) != default, !c.router));
+		c
+	}
+	/// Come cominciano gli indirizzi della rete di casa, vuoto se il computer non è in rete.
+	pub fn subnet() -> String { cards_in_order().first().map(|c| c.start()).unwrap_or_default() }
+
 	/// Indirizzo di questo computer sulla rete di casa: quello di una scheda Ethernet o Wi-Fi collegata a un
 	/// router. Una VPN o una scheda virtuale vale solo se non c'è altro.
 	pub fn local_address() -> Option<String> {
@@ -387,10 +369,100 @@ mod pc {
 		good.into_iter().next().or(default)
 	}
 	pub fn url() -> Option<String> { local_address().map(|a| format!("http://{a}:{PORT}/")) }
+}
+
+/// Quello che non dipende da come si usa la rete: intestazioni, codifiche, indirizzi.
+#[cfg(not(web))]
+mod shared {
+	use std::borrow::Cow;
+	use std::net::Ipv4Addr;
+
+	/// Porta (TCP) della pagina web e della partita; la ricerca usa quella dopo (UDP).
+	pub const PORT: u16 = 21170;
+	pub const QUESTION: &[u8] = b"RAMP-RUST?";
+	pub const ANSWER: &[u8] = b"RAMP-RUST!";
+	pub const MAX_FRAME: usize = 1 << 20;
+	pub const MAX_REQUEST: usize = 8192;
+
+	/// Un messaggio del WebSocket, pronto da spedire. `mask` serve a chi si è collegato, non a chi ospita.
+	pub fn frame(kind: u8, data: &[u8], mask: Option<[u8; 16]>) -> Vec<u8> {
+		let mut b = Vec::with_capacity(data.len() + 14);
+		b.push(0x80 | kind);
+		let m = if mask.is_some() { 0x80 } else { 0 };
+		match data.len() {
+			n @ 0..=125 => b.push(m | n as u8),
+			n @ 126..=65535 => { b.push(m | 126); b.extend((n as u16).to_be_bytes()); }
+			n => { b.push(m | 127); b.extend((n as u64).to_be_bytes()); }
+		}
+		if let Some(r) = mask {
+			b.extend(&r[..4]);
+			b.extend(data.iter().enumerate().map(|(i, c)| c ^ r[i % 4]));
+		} else { b.extend(data); }
+		b
+	}
+
+	/// Un file della pagina web: tipo, se è compresso, contenuto.
+	pub type File = (&'static str, bool, Cow<'static, [u8]>);
+	/// Risposta a una richiesta; con `game` il collegamento diventa una partita, `news` è un messaggio per chi ospita.
+	pub struct Reply { pub head: String, pub body: Cow<'static, [u8]>, pub game: bool, pub news: Option<String> }
+	pub fn answer(request: &str, peer: &str, page: impl FnOnce(&str) -> Option<File>) -> Reply {
+		let header = |name: &str| request.lines().skip(1).filter_map(|l| l.split_once(':')).find(|(k, _)| k.trim().eq_ignore_ascii_case(name)).map(|(_, v)| v.trim());
+		let first: Vec<&str> = request.lines().next().unwrap_or("").split(' ').collect();
+		let head = |status: &str, more: &str| Reply { head: format!("HTTP/1.1 {status}\r\n{more}Connection: close\r\n\r\n"), body: Cow::Borrowed(&[]), game: false, news: None };
+		if first.len() != 3 || (first[0] != "GET" && first[0] != "HEAD") { return head("405 Method Not Allowed", "Content-Length: 0\r\n"); }
+		let path = first[1].split('?').next().unwrap();
+		if path == "/ws" {
+			// una pagina di un altro sito aperta sullo stesso telefono non può entrare in partita
+			let host = header("Host").unwrap_or("");
+			let own = header("Origin").is_none_or(|o| o.split_once("://").is_some_and(|(_, h)| h.eq_ignore_ascii_case(host)));
+			let (Some(key), true) = (header("Sec-WebSocket-Key"), own) else { return head("403 Forbidden", "Content-Length: 0\r\n") };
+			return Reply { head: format!("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n", accept_key(key)), game: true, ..head("", "") };
+		}
+		if path == "/problem" { return Reply { news: Some(format!("Problem on the phone:\n{}", plain(first[1].split_once('?').map_or("", |q| q.1)))), ..head("204 No Content", "") }; }
+		let path = if path == "/" { "/index.html" } else { path };
+		let Some((kind, gzip, data)) = page(path) else { return head("404 Not Found", "Content-Length: 0\r\n") };
+		let news = (path == "/index.html").then(|| format!("Phone found: tap PLAY JACK\n{peer}"));
+		// il telefono tiene i file, ma chiede ogni volta se sono cambiati
+		let tag = format!("\"{:x}-{:x}\"", hash(&data), data.len());
+		let cache = format!("Cache-Control: no-cache\r\nETag: {tag}\r\n");
+		if header("If-None-Match").is_some_and(|t| t.contains(&tag)) { return Reply { news, ..head("304 Not Modified", &cache) }; }
+		let r = head("200 OK", &format!("Content-Type: {kind}\r\n{}Content-Length: {}\r\n{cache}", if gzip { "Content-Encoding: gzip\r\n" } else { "" }, data.len()));
+		Reply { news, body: if first[0] == "GET" { data } else { Cow::Borrowed(&[]) }, ..r }
+	}
+
+	/// Testo arrivato in un indirizzo (%20 ...): solo caratteri semplici e poche righe.
+	pub fn plain(q: &str) -> String {
+		let (b, mut i, mut t) = (q.as_bytes(), 0, String::new());
+		while i < b.len() && t.len() < 90 {
+			let hex = if b[i] == b'%' { q.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()) } else { None };
+			let c = hex.unwrap_or(b[i]);
+			i += if hex.is_some() { 3 } else { 1 };
+			t.push(if (32..127).contains(&c) { c as char } else { ' ' });
+			if t.len() == 45 { t.push('\n'); }
+		}
+		t
+	}
+	pub fn hash(d: &[u8]) -> u64 { d.iter().fold(0xcbf29ce484222325, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)) }
+
+	/// Scheda di rete collegata.
+	#[derive(Debug)]
+	pub struct Card { pub ip: Ipv4Addr, pub mask: Ipv4Addr, pub router: bool, pub real: bool }
+	impl Card {
+		/// L'indirizzo che nella sottorete vale per tutti.
+		pub fn everyone(&self) -> Ipv4Addr { Ipv4Addr::from(u32::from(self.ip) | !u32::from(self.mask)) }
+		/// Gli altri indirizzi della sottorete; di una molto grande, solo i 254 più vicini.
+		pub fn neighbours(&self) -> Vec<Ipv4Addr> {
+			let (ip, mask) = (u32::from(self.ip), u32::from(self.mask) | 0xFFFF_FF00);
+			let first = ip & mask;
+			(first + 1..first | !mask).filter(|a| *a != ip).map(Ipv4Addr::from).collect()
+		}
+		/// La parte dell'indirizzo uguale per tutta la sottorete, da completare: `192.168.0.`
+		pub fn start(&self) -> String { let o = self.ip.octets(); (0..(self.mask.to_bits().leading_ones() as usize / 8).min(3)).map(|i| format!("{}.", o[i])).collect() }
+	}
 
 	// ---- stretta di mano del WebSocket ----
 
-	fn accept_key(key: &str) -> String { base64(&sha1(format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes())) }
+	pub fn accept_key(key: &str) -> String { base64(&sha1(format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes())) }
 	pub fn base64(d: &[u8]) -> String {
 		const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 		let mut s = String::new();

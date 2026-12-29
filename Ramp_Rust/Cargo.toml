@@ -7,6 +7,10 @@ edition = "2024"
 name = "ramp"
 path = "src/main.rs"
 
+[features]
+# la versione per Nintendo Switch: la usa costruisci-switch.ps1, insieme a wasm32-unknown-unknown
+switch = []
+
 [dependencies]
 miniquad = "=0.4.11"
 fontdue = "=0.9.5"

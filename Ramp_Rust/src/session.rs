@@ -44,7 +44,7 @@ type Key = (u32, u8);
 pub struct Session {
 	server: bool,
 	link: Option<Link>,
-	#[cfg(not(target_arch = "wasm32"))]
+	#[cfg(not(web))]
 	pub host: Option<Host>,
 	pub ready: bool,
 	/// siamo nello stesso quadro
@@ -142,10 +142,10 @@ fn put(list: &mut Vec<(Key, Vec<u8>)>, key: Key, m: Vec<u8>) { match list.iter_m
 
 impl Session {
 	fn new(server: bool, link: Option<Link>, now: f64) -> Session {
-		Session { server, link, #[cfg(not(target_arch = "wasm32"))] host: None, ready: false, together: false, other: None, moves: 0, theirs: 0, told: None, visits: 0, buffered: vec![], pending: vec![], events: vec![], inbox: Default::default(), next_send: 0.0, next_refresh: 0.0, heard: now }
+		Session { server, link, #[cfg(not(web))] host: None, ready: false, together: false, other: None, moves: 0, theirs: 0, told: None, visits: 0, buffered: vec![], pending: vec![], events: vec![], inbox: Default::default(), next_send: 0.0, next_refresh: 0.0, heard: now }
 	}
 	/// Aspetta Jack.
-	#[cfg(not(target_arch = "wasm32"))]
+	#[cfg(not(web))]
 	pub fn listen(pages: &'static [Page], now: f64) -> Option<Session> { let host = Host::open(pages)?; Some(Session { host: Some(host), ..Session::new(true, None, now) }) }
 	/// None se l'indirizzo è sbagliato.
 	pub fn join(address: &str, now: f64) -> Option<Session> { Link::connect(address).map(|l| Session::new(false, Some(l), now)) }
@@ -190,9 +190,9 @@ impl Session {
 
 	/// Messaggi in arrivo. Va richiamata finché restituisce qualcosa.
 	pub fn update(&mut self, w: &mut World, now: f64) -> Option<Note> {
-		#[cfg(not(target_arch = "wasm32"))]
+		#[cfg(not(web))]
 		if let Some(h) = &self.host {
-			h.answer();
+			h.answer(self.link.is_none());
 			while let Some(l) = h.accept() { if self.link.is_none() { self.link = Some(l); self.heard = now; } } // i posti sono due
 		}
 		loop {

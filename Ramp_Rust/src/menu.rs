@@ -45,7 +45,11 @@ impl Menu {
 		match &self.list[self.chosen?].what { What::Button(_, a) => Some(a.clone()), _ => None }
 	}
 	pub fn typed(&mut self, c: char) { if self.focus && self.address.len() < 24 && (c.is_ascii_digit() || c == '.' || c == ':') { self.address.push(c); } }
-	pub fn paste(&mut self, s: &str) { for c in s.trim().chars() { self.typed(c); } }
+	pub fn paste(&mut self, s: &str) {
+		// un indirizzo intero prende il posto di quello che c'è
+		if self.focus && s.matches('.').count() == 3 { self.address.clear(); }
+		for c in s.trim().chars() { self.typed(c); }
+	}
 	/// Tasto Cancella (true) o Invio (false) mentre si scrive l'indirizzo.
 	pub fn edit(&mut self, back: bool) -> Option<Act> {
 		if !self.focus { return None; }
@@ -79,10 +83,13 @@ impl Menu {
 				}
 				What::Input => {
 					h.image(white, q, WHITE);
-					let hint = "John's address: 192.168.1.4";
+					let hint = "John's address";
 					if self.address.is_empty() { let s = fit(h, r, hint, 18.0, c.rect[2] - 10.0); h.text(r, hint, s, mid, Align::Center, 0.5, rgba(0.55, 0.55, 0.55, 1.0)); }
-					let line = if self.focus && t.fract() < 0.5 { format!("{}|", self.address) } else { self.address.clone() };
-					h.text(r, &line, 20.0, mid, Align::Center, 0.5, rgba(0.0, 0.0, 0.0, 1.0));
+					// finché manca l'ultimo numero si dice di chi è l'indirizzo
+					let who = if self.address.ends_with('.') { "John's address: " } else { "" };
+					let line = format!("{who}{}{}", self.address, if self.focus && t.fract() < 0.5 { "|" } else { "" });
+					let s = fit(h, r, &line, 20.0, c.rect[2] - 10.0);
+					h.text(r, &line, s, mid, Align::Center, 0.5, rgba(0.0, 0.0, 0.0, 1.0));
 				}
 				What::Picture(caption) => {
 					let t = r.texture("qr");

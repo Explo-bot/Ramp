@@ -1,7 +1,9 @@
 //! Quello che cambia fra PC, browser e televisore e non sta negli altri moduli.
-pub const WEB: bool = cfg!(target_arch = "wasm32");
-/// Televisore: telecomando o controller, niente tastiera. Per provarlo sul PC: RUSTFLAGS="--cfg tv".
-pub const TV: bool = cfg!(any(target_os = "android", tv));
+pub const WEB: bool = cfg!(web);
+/// La Switch: è il programma del browser tradotto in C, con sotto switch/main.c al posto del JavaScript.
+pub const NX: bool = cfg!(switch);
+/// Televisore (o Switch): telecomando o controller, niente tastiera. Per provarlo sul PC: RUSTFLAGS="--cfg tv".
+pub const TV: bool = cfg!(any(target_os = "android", tv, switch));
 
 #[cfg(target_arch = "wasm32")]
 mod js {
@@ -15,7 +17,10 @@ mod js {
 	pub fn ready() { unsafe { ramp_ready() } }
 	/// Quanti punti disegnare rispetto allo schermo (1 = tutti).
 	pub fn scale(k: f32) { unsafe { ramp_scale(k) } }
+	#[cfg(web)]
 	pub fn leave() {}
+	#[cfg(switch)]
+	pub fn leave() { #[link(wasm_import_module = "env")] unsafe extern "C" { fn ramp_quit(); } unsafe { ramp_quit() } }
 }
 #[cfg(target_os = "android")]
 mod js {
@@ -40,6 +45,8 @@ mod js {
 }
 pub use js::*;
 
+#[cfg(switch)]
+pub static PAGES: &[crate::net::Page] = &[];
 /// La versione web che il PC consegna al telefono, chiusa dentro il programma da `costruisci.ps1`.
 #[cfg(not(target_arch = "wasm32"))]
 pub static PAGES: &[crate::net::Page] = {

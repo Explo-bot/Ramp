@@ -11,7 +11,7 @@ use crate::model::{Model, Shapes};
 use crate::render::Renderer;
 use crate::session::{Note, Session};
 use crate::stage::EPILOGUE;
-use crate::web::{TV, WEB};
+use crate::web::{NX, TV, WEB};
 use crate::world::{Input, Role, World};
 use miniquad::*;
 use std::collections::HashMap;
@@ -78,9 +78,11 @@ impl View {
 
 pub struct App {
 	w: World, lib: Rc<data::Library>, view: View, hud: Hud, audio: Audio, controls: Controls, menu: Menu, exit: Menu,
-	session: Option<Session>, #[cfg(not(target_arch = "wasm32"))] search: Option<crate::net::Search>,
+	session: Option<Session>, #[cfg(not(web))] search: Option<crate::net::Search>,
 	goodbye: Option<String>, last: f64, start: f64, full: bool, frames: u32, speed: Speed, restart_at: f64, asleep: bool,
-	#[cfg(not(target_arch = "wasm32"))] url: String, #[cfg(not(target_arch = "wasm32"))] url_at: f64,
+	/// Modalità debug, accesa all'avvio o tenendo premuto M; la voce dell'elenco appena toccata.
+	debug: bool, touched: Option<usize>,
+	#[cfg(not(web))] url: String, #[cfg(not(web))] url_at: f64,
 	#[cfg(not(target_arch = "wasm32"))] script: Option<Script>,
 }
 
@@ -98,9 +100,9 @@ impl App {
 		let now = date::now();
 		let mut a = App {
 			w, lib, view: View::new(), hud: Hud::new(), audio: Audio::new(), controls: Controls::new(), menu: Menu::default(), exit: Menu::default(), session: None,
-			#[cfg(not(target_arch = "wasm32"))] search: None,
-			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false }, restart_at: 0.0, asleep: false,
-			#[cfg(not(target_arch = "wasm32"))] url: String::new(), #[cfg(not(target_arch = "wasm32"))] url_at: 0.0,
+			#[cfg(not(web))] search: None,
+			goodbye: None, last: now, start: now, full: false, frames: 0, speed: Speed { since: -6.0, frames: 0, scale: 1.0, before: 0.0, settled: false }, restart_at: 0.0, asleep: false, debug: debug(), touched: None,
+			#[cfg(not(web))] url: String::new(), #[cfg(not(web))] url_at: 0.0,
 			#[cfg(not(target_arch = "wasm32"))] script: script(),
 		};
 		a.open_menu();
@@ -124,18 +126,18 @@ impl App {
 		if self.listen() { self.show_qr(-112.0); }
 		if let Some(m) = self.goodbye.take() { self.w.gui.fading(&m, 4.0, self.w.now); }
 	}
-	#[cfg(target_arch = "wasm32")]
+	#[cfg(web)]
 	fn listen(&mut self) -> bool { false }
-	#[cfg(target_arch = "wasm32")]
+	#[cfg(web)]
 	fn show_qr(&mut self, _: f32) {}
-	#[cfg(not(target_arch = "wasm32"))]
+	#[cfg(not(web))]
 	fn listen(&mut self) -> bool {
 		if self.session.as_ref().is_none_or(|s| s.host.is_none()) { self.session = Session::listen(crate::web::PAGES, self.time()); }
 		self.w.linked = self.session.is_some();
 		self.w.linked
 	}
 	/// Prepara il codice con l'indirizzo di adesso; false se il computer non è in rete.
-	#[cfg(not(target_arch = "wasm32"))]
+	#[cfg(not(web))]
 	fn read_url(&mut self) -> bool {
 		let url = crate::net::url().filter(|u| u.len() <= crate::qr::MAX).unwrap_or_default();
 		if url != self.url && !url.is_empty() { self.view.r.put_image("qr", &crate::qr::image(&url)); }
@@ -144,7 +146,7 @@ impl App {
 		!self.url.is_empty()
 	}
 	/// Mentre si gioca con John il codice resta in basso a destra: Jack può entrare quando vuole.
-	#[cfg(not(target_arch = "wasm32"))]
+	#[cfg(not(web))]
 	fn corner_qr(&mut self) {
 		if self.w.me != 1 || self.session.is_none() { return; }
 		if self.time() > self.url_at { self.read_url(); } // la rete può arrivare dopo, o cambiare
@@ -161,15 +163,15 @@ impl App {
 		self.hud.text(&mut self.view.r, "Play Jack on your phone", 12.0, [q[0], q[1]], crate::hud::Align::Center, 0.5, rgba(0.0, 0.0, 0.0, 1.0));
 	}
 	/// Codice da inquadrare con il telefono per giocare con Jack nel browser.
-	#[cfg(not(target_arch = "wasm32"))]
+	#[cfg(not(web))]
 	fn show_qr(&mut self, x: f32) {
 		if !self.read_url() { return; }
 		let url = &self.url;
-		self.menu.picture([x, -175.0, 185.0, 185.0], &format!("Play Jack on your phone\n(same Wi-Fi as this {})\n{url}", if TV { "TV" } else { "PC" }));
+		self.menu.picture([x, -175.0, 185.0, 185.0], &format!("Play Jack on your phone\n(same Wi-Fi as this {})\n{url}", if NX { "Switch" } else if TV { "TV" } else { "PC" }));
 	}
 	fn stop(&mut self) {
 		self.session = None;
-		#[cfg(not(target_arch = "wasm32"))]
+		#[cfg(not(web))]
 		{ self.search = None; }
 		self.w.linked = false;
 	}
@@ -180,6 +182,9 @@ impl App {
 		self.page(message);
 		if WEB { self.menu.center([0.0, 120.0, 260.0, 80.0], "Try again", Act::Again); return; }
 		if !TV { // sul televisore non c'è con che scrivere
+			// l'indirizzo comincia già come quelli di questa rete: resta da scrivere l'ultimo numero
+			#[cfg(not(web))]
+			if self.menu.address.is_empty() || self.menu.address.ends_with('.') { self.menu.address = crate::net::subnet(); }
 			self.menu.input([-55.0, 100.0, 180.0, 30.0]);
 			self.menu.center([85.0, 100.0, 80.0, 30.0], "Connect", Act::Connect);
 		}
@@ -199,7 +204,7 @@ impl App {
 				if let Some(n) = first_stage() { self.go(n, true); }
 			}
 			Act::Alone => self.play(1),
-			#[cfg(not(target_arch = "wasm32"))]
+			#[cfg(not(web))]
 			Act::Host => {
 				if !self.listen() {
 					self.page("Can't open the game\n(is another one running?)");
@@ -213,9 +218,9 @@ impl App {
 				self.menu.center([0.0, 105.0, 250.0, 40.0], "Don't wait Jack!", Act::Alone);
 				self.menu.center([0.0, 155.0, 250.0, 40.0], "Back", Act::Back);
 			}
-			#[cfg(not(target_arch = "wasm32"))]
+			#[cfg(not(web))]
 			Act::Search => { self.stop(); self.page("Waiting ..."); self.search = crate::net::Search::new(); if self.search.is_none() { self.no_game("No games found\n(try John)"); } }
-			#[cfg(target_arch = "wasm32")]
+			#[cfg(web)]
 			Act::Host | Act::Search => {}
 			Act::Back => { self.stop(); self.w.gui.set_text(""); self.open_menu(); }
 			Act::Join(address) => self.join(&address),
@@ -236,7 +241,7 @@ impl App {
 			}
 		}
 	}
-	#[cfg(not(target_arch = "wasm32"))]
+	#[cfg(not(web))]
 	fn searching(&mut self) {
 		let Some(s) = &mut self.search else { return };
 		s.update();
@@ -253,12 +258,17 @@ impl App {
 			}
 		}
 	}
-	fn play(&mut self, me: usize) { if self.w.me == 0 { self.start(me, if me == 1 { Role::Server } else { Role::Client }); } }
-	fn start(&mut self, me: usize, role: Role) { self.menu.clear(); self.w.debug = debug(); self.w.play_as(me, role); }
+	fn play(&mut self, me: usize) {
+		// John si fa trovare anche a partita cominciata
+		#[cfg(not(web))]
+		if let Some(h) = self.session.as_mut().filter(|_| me == 1).and_then(|s| s.host.as_mut()) { h.announce(); }
+		if self.w.me == 0 { self.start(me, if me == 1 { Role::Server } else { Role::Client }); }
+	}
+	fn start(&mut self, me: usize, role: Role) { self.menu.clear(); self.w.debug = self.debug; self.w.play_as(me, role); }
 
 	fn network(&mut self) {
 		let now = self.time();
-		#[cfg(not(target_arch = "wasm32"))]
+		#[cfg(not(web))]
 		if let Some(m) = self.session.as_ref().filter(|s| !s.ready).and_then(|s| s.host.as_ref()).and_then(|h| h.news()) { self.tell(&m, 6.0); }
 		while let Some(s) = &mut self.session {
 			let Some(note) = s.update(&mut self.w, now) else { break };
@@ -319,7 +329,7 @@ impl App {
 		if self.w.me == 0 || !self.w.ended || self.w.d.n != EPILOGUE { self.restart_at = 0.0; return; }
 		if self.restart_at == 0.0 { self.restart_at = now + 1.5; }
 		if now < self.restart_at || !self.menu.empty() { return; }
-		let label = if TV { "Press OK to play again" } else if self.controls.touched { "Tap here to play again" } else { "Press R to play again" };
+		let label = if NX { "Press A to play again" } else if TV { "Press OK to play again" } else if self.controls.touched { "Tap here to play again" } else { "Press R to play again" };
 		self.menu.center([0.0, 205.0, 300.0, 46.0], label, Act::Restart);
 	}
 	/// Messaggio che passa; a livello finito resta il punteggio.
@@ -334,6 +344,8 @@ impl App {
 	/// Esc, Indietro sul telecomando o Select sul gamepad: in partita chiede se uscire (e premuto di nuovo ci ripensa), nelle
 	/// altre pagine torna alla prima, e dalla prima chiude il gioco. Sul telefono si chiude la pagina e basta.
 	fn back(&mut self) {
+		if NX { self.controls.quiet = true; } // B ha chiuso qualcosa: finché non si lascia non fa saltare
+		if self.exit.empty() && self.w.pick.is_some() { (self.w.help, self.w.pick) = (false, None); return; }
 		if WEB { return; }
 		if !self.exit.empty() { self.exit.clear(); }
 		else if self.menu.first_page() { self.act(Act::Quit); }
@@ -363,11 +375,28 @@ impl App {
 		else if fps < 28.0 && s.scale > 0.6 { s.before = fps; s.scale -= 0.15; crate::web::scale(s.scale); }
 		else { s.before = 0.0; }
 	}
-	fn tap(&mut self, x: f32, y: f32) { let m = if self.exit.empty() { &mut self.menu } else { &mut self.exit }; if let Some(a) = m.click(&self.hud, v2(x, y)) { self.act(a); } }
+	fn tap(&mut self, x: f32, y: f32) {
+		if self.exit.empty() && self.w.pick.is_some() { if let Some(n) = self.hud.cheat_at(v2(x, y), self.w.cheats().len()) { self.touched = Some(self.w.choose(n)); return; } }
+		let m = if self.exit.empty() { &mut self.menu } else { &mut self.exit }; if let Some(a) = m.click(&self.hud, v2(x, y)) { self.act(a); }
+	}
+	/// La modalità debug con M tenuto premuto, e l'elenco che si apre.
+	fn secrets(&mut self, input: Input) -> Input {
+		if self.controls.unlocked && self.exit.empty() {
+			// nel menu accende e spegne, in partita apre l'elenco
+			if self.w.me == 0 { self.debug = !self.debug; } else if self.w.pick.is_none() { self.debug = true; self.w.map = false; self.w.open_cheats(); return Input::default(); }
+		}
+		let touched = self.touched.take();
+		if self.w.pick.is_none() && touched.is_none() || !self.exit.empty() { return input; }
+		let new = (self.controls.pressed | self.controls.pressed >> 8) & 0xFF;
+		let step = (new & DOWN != 0) as i32 - (new & UP != 0) as i32;
+		let digit = touched.or(input.digit.map(|d| self.w.choose(d))).or(self.w.browse(step, new & (JUMP | FIRE) != 0));
+		if self.w.pick.is_none() { self.controls.quiet = true; }
+		Input { digit, ..Input::default() }
+	}
 }
 
 /// Il programma è stato avviato con l'opzione debug: `debug`, `-debug`, `--debug` o `/debug`.
-fn debug() -> bool { !WEB && std::env::args().skip(1).any(|a| a.trim_start_matches(['-', '/']).eq_ignore_ascii_case("debug")) }
+fn debug() -> bool { cfg!(not(target_arch = "wasm32")) && std::env::args().skip(1).any(|a| a.trim_start_matches(['-', '/']).eq_ignore_ascii_case("debug")) }
 
 /// Con l'opzione debug si può indicare il quadro da cui partire, con il numero scritto sullo schermo: `debug 5`.
 fn first_stage() -> Option<usize> { if !debug() { return None; } std::env::args().skip(1).find_map(|a| a.parse::<usize>().ok()).map(|n| n.saturating_sub(1)).filter(|n| (1..=EPILOGUE).contains(n)) }
@@ -401,6 +430,7 @@ impl App {
 				"cambia" => s.input.switch = true,
 				"vai" => { let i = self.w.players[self.w.me.max(1) - 1].obj; self.w.set_pos(i, v2(n(1).unwrap(), n(2).unwrap())); }
 				"cifra" => { let k = DIGITS[n(1).unwrap() as usize][0]; self.controls.key(k, true); self.controls.key(k, false); }
+				"tieni" => self.controls.key(KeyCode::M, on),
 				"mappa" => { self.controls.key(KeyCode::M, true); self.controls.key(KeyCode::M, false); }
 				"esc" => self.key_down_event(KeyCode::Escape, KeyMods::default(), false),
 				"invio" => { self.key_down_event(KeyCode::Enter, KeyMods::default(), false); self.key_up_event(KeyCode::Enter, KeyMods::default()); }
@@ -454,7 +484,7 @@ impl EventHandler for App {
 		let (w, h) = window::screen_size();
 		self.hud.begin(w, h);
 		#[allow(unused_mut)]
-		let mut input = self.controls.read(self.w.me != 0 && self.exit.empty(), w, h);
+		let mut input = self.controls.read(self.w.me != 0 && self.exit.empty() && self.w.pick.is_none(), w, h);
 		#[cfg(not(target_arch = "wasm32"))]
 		let pics = self.run_script(dt as f64);
 		#[cfg(not(target_arch = "wasm32"))]
@@ -464,6 +494,7 @@ impl EventHandler for App {
 		}
 		if !self.menu.empty() { input.overview = false; }
 		if !self.exit.empty() { input = Input::default(); }
+		input = self.secrets(input);
 		if self.controls.back_hit { self.back(); }
 		else if !self.exit.empty() {
 			let k = self.controls.pressed & 0xFF;
@@ -471,7 +502,7 @@ impl EventHandler for App {
 			let step = (p & (RIGHT | DOWN) != 0) as i32 - (p & (LEFT | UP) != 0) as i32;
 			if let Some(a) = self.exit.pad(step, p & (JUMP | START) != 0) { self.act(a); }
 		}
-		else if !self.menu.empty() {
+		else if !self.menu.empty() && self.w.pick.is_none() {
 			// in partita c'è solo il pulsante per ricominciare, e A serve ancora a saltare; il telecomando ha solo OK
 			let p = self.controls.pad_pressed();
 			let p = if self.w.d.dead {
@@ -482,7 +513,7 @@ impl EventHandler for App {
 			let step = (p & (RIGHT | DOWN) != 0) as i32 - (p & (LEFT | UP) != 0) as i32;
 			if let Some(a) = self.menu.pad(step, p & (JUMP | START) != 0) { self.act(a); }
 		}
-		#[cfg(not(target_arch = "wasm32"))]
+		#[cfg(not(web))]
 		self.searching();
 		self.network();
 		self.w.aspect = w / h.max(1.0);
@@ -503,11 +534,12 @@ impl EventHandler for App {
 		self.hud.game(&mut self.view.r, &self.w.gui, self.w.me, front);
 		if self.w.me != 0 { self.hud.dream(&mut self.view.r, &self.w); }
 		if self.w.help { self.hud.cheats(&mut self.view.r, &self.w); }
-		#[cfg(not(target_arch = "wasm32"))]
+		#[cfg(not(web))]
 		self.corner_qr();
 		self.menu.draw(&mut self.hud, &mut self.view.r, t);
 		if self.w.me != 0 && self.exit.empty() { self.controls.draw(&mut self.hud, &mut self.view.r); }
 		let note = if self.w.me == 1 && self.session.as_ref().is_some_and(|s| s.ready) { "Jack will wake up too" } else { "Do you want to leave this weird dream?" };
+		if self.w.me == 0 && self.debug { self.hud.debug_on(&mut self.view.r); }
 		self.exit.draw_over(&mut self.hud, &mut self.view.r, "Wake up?", note, t);
 		self.view.r.hud(&self.hud);
 		self.view.r.finish();

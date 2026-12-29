@@ -468,7 +468,7 @@ impl World {
 	/// La stessa partita in un altro quadro: gli oggetti raccolti si perdono, i punti restano.
 	pub fn fresh(&self, n: usize) -> World {
 		let mut w = World::at(&self.lib, self.rng.0 ^ (self.now * 1000.0) as u64 ^ (n as u64) << 40, n);
-		(w.linked, w.music_volume, w.help, w.debug) = (self.linked, self.music_volume, self.help, self.debug);
+		(w.linked, w.music_volume, w.help, w.pick, w.debug) = (self.linked, self.music_volume, self.help, self.pick.map(|_| 0), self.debug);
 		w.away = self.away;
 		w.gui.points_other = self.gui.points_other;
 		if n > 0 { w.gui.points = self.gui.points; }

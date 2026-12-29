@@ -96,6 +96,8 @@ pub struct World {
 	pub debug: bool,
 	/// Con il debug: elenco dei tasti in sovraimpressione.
 	pub help: bool,
+	/// La riga scelta, quando l'elenco si scorre con le frecce.
+	pub pick: Option<usize>,
 	rob: Rob,
 	/// i due punti di svolta più lontani di Mr ROB
 	rob_road: (f32, f32),
@@ -130,7 +132,7 @@ impl World {
 			scene_count: o.len(), next_uid: o.len() as u32 + 1, prefabs: lib.prefabs.clone(), masks, touching: Vec::new(), now: 0.0, fixed: 0.0, acc: 0.0,
 			me: 0, role: Role::Menu, players: [Player::new(john, 1, o[john].pos), Player::new(jack, 2, o[jack].pos)], gui: Gui::default(), input: Input::default(), gunning: false,
 			rng: Rng(seed | 1), out: Vec::new(), linked: false, away: false, next_net: 0, sounds: Vec::new(), loops: [false, false, false, n == 0, n == 0], music_volume: 0.15,
-			cam: v2(67.37668, 83.38639), ortho: VIEW, focus: V2::default(), fixed_camera: false, map: false, zoom: 0.0, eye: v2(67.37668, 83.38639), aspect: 16.0 / 9.0, debug: false, help: false,
+			cam: v2(67.37668, 83.38639), ortho: VIEW, focus: V2::default(), fixed_camera: false, map: false, zoom: 0.0, eye: v2(67.37668, 83.38639), aspect: 16.0 / 9.0, debug: false, help: false, pick: None,
 			rob_road: o.iter().filter(|o| matches!(o.kind, Kind::Options(_))).fold((f32::MAX, f32::MIN), |r, o| (r.0.min(o.pos.x - 0.6), r.1.max(o.pos.x + 0.6))),
 			rob: Rob { state: 1, prev: 1, vel: v2(-2.0, 0.0), prev_vel: 2.5, scale_x: -0.9, prev_scale: 1.0, t: 0.0, cry: 0.0, quake: 0.0, earth: o[earth].pos, last: 0 },
 			cubes: Vec::new(), rnd_cube: false, rc: Rc_::default(), aliens: 20, pig_max: -1000.0, pig_arrow: 0, pig_acc: 0.0, arcade_near: false, arcade_opac: 0.0, ended: false, lib: lib.clone(), d, points0: 0,

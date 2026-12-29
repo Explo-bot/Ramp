@@ -7,9 +7,10 @@
 ![Ramp! nella versione in Rust](docs/rust-birra.jpg)
 
 **[⬇ Scarica Ramp! per Windows](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp!%20Rust.exe)** (21 MB): è un file solo e non si installa.<br>
-**[⬇ Scarica Ramp! per Amazon Fire TV](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk)** (APK, 37 MB): [come si installa](#installare-lapk-su-fire-tv).
+**[⬇ Scarica Ramp! per Amazon Fire TV](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp-FireTV.apk)** (APK, 37 MB): [come si installa](#installare-lapk-su-fire-tv).<br>
+**[⬇ Scarica Ramp! per Nintendo Switch](https://github.com/Explo-bot/Ramp/raw/main/Ramp_Rust/Build/Ramp.nro)** (homebrew, 27 MB), per le console che possono eseguire homebrew: [come si installa](#homebrew-per-nintendo-switch).
 
-Sono entrambi la versione in Rust, e contengono anche quella per il browser del telefono.
+Sono tutti la versione in Rust, e contengono anche quella per il browser del telefono.
 
 ## La storia
 
@@ -56,6 +57,9 @@ Il livello è pieno di omaggi ai classici da sala giochi. Alcune armi, invece, r
 | Ricominciare, a gioco finito | R o clic | Start (A sul Fire TV) | OK |
 | Uscire | Esc | Select (Indietro) | Indietro |
 
+Sulla Nintendo Switch: levetta sinistra o frecce, **A** o **B** per saltare, **Y** o **ZR** per l'arma, **X** o **ZL** per cambiarla, **+** per
+vedere tutto il quadro, **-** per uscire. Lo schermo a tocco funziona come sul telefono.
+
 Sul telefono compaiono i pulsanti sullo schermo. Sul Fire TV il controller Bluetooth si abbina dalle impostazioni del
 televisore: non serve configurare nulla nel gioco.
 
@@ -66,17 +70,21 @@ ferma mentre si decide, e se a uscire è John finisce anche la partita di Jack.
 
 Il tasto M, l'uscita con Esc, la scelta dopo la morte e i quadri dal secondo in poi ci sono solo nella versione in Rust.
 
-Per provare il primo quadro su PC c'è l'opzione `debug` (la usa [`Ramp! Rust debug.bat`](Ramp_Rust/Build/Ramp!%20Rust%20debug.bat), da tenere accanto all'exe): il tasto `0` mostra e
+Per provare i quadri c'è la modalità debug. In tutte le versioni in Rust si tiene **premuto per tre secondi** il tasto che mostra tutto il quadro
+(M, Start, Menu sul telecomando, MAP sul telefono, + sulla Switch): si apre un elenco, da scorrere con su e giù e confermare con il tasto del
+salto, oppure da toccare. Dalla tastiera valgono anche i numeri. Nel menu iniziale lo stesso tasto accende e spegne la modalità.
+
+Su PC c'è anche l'opzione `debug` (la usa [`Ramp! Rust debug.bat`](Ramp_Rust/Build/Ramp!%20Rust%20debug.bat), da tenere accanto all'exe): il tasto `0` mostra e
 toglie l'elenco dei tasti; da `1` a `4` si va al cubo, alla piattaforma prima del maiale, a quella degli invasori spaziali
 e alla porta finale; da `5` a `8` si aggiungono una moneta, un'astronave, un sasso e l'invulnerabilità. Negli altri quadri
 l'elenco cambia, e un numero dopo `debug` fa partire direttamente da lì: `"Ramp! Rust.exe" debug 4` apre il quadro 4, quello di Oz.
 
 ### In due
 
-- **Due PC** sulla stessa rete: uno sceglie *John waits for Jack*, l'altro *Join a game with Jack*.
-- **PC o Fire TV e telefono**: si inquadra il codice QR del menu e Jack si gioca nel browser, senza installare nulla. La pagina la
+- **Due PC** sulla stessa rete: uno sceglie *John waits for Jack*, l'altro *Join a game with Jack*. Vale anche se John sta già giocando.
+- **PC, Fire TV o Switch e telefono**: si inquadra il codice QR del menu e Jack si gioca nel browser, senza installare nulla. La pagina la
   consegna il gioco stesso, quindi il telefono deve stare sulla **stessa Wi-Fi**.
-- **PC e Fire TV**, con la versione in Rust, si trovano fra loro come due PC.
+- **PC, Fire TV e Switch**, con la versione in Rust, si trovano fra loro come due PC.
 
 Nella versione in Rust Jack entra nel quadro in cui si trova John, ma poi ognuno va per la sua strada: chi muore e riparte
 dall'inizio non trascina con sé l'altro, che continua dal quadro in cui era arrivato. Chi resta indietro può raggiungerlo.
@@ -216,7 +224,7 @@ Il quadro del 2014, omaggio alle sale giochi degli anni '80. Tra diamanti, casse
 |---|---|---|
 | [`Ramp_Unity6`](Ramp_Unity6) | L'originale convertito all'Unity di oggi | Unity 6.7 (`6000.7.1f1`), grafica 2D |
 | [`Ramp_3D`](Ramp_3D) | Lo stesso progetto Unity, con la grafica in 3D | Unity 6.7 (`6000.7.1f1`), modelli 3D costruiti dal codice |
-| [`Ramp_Rust`](Ramp_Rust) | Il gioco 3D riscritto, senza Unity | Rust, OpenGL, WebAssembly; Windows e Fire TV |
+| [`Ramp_Rust`](Ramp_Rust) | Il gioco 3D riscritto, senza Unity | Rust, OpenGL, WebAssembly; Windows, Fire TV e Switch |
 
 ### 1. Ramp_Unity6: la conversione dell'originale
 
@@ -241,7 +249,7 @@ decidono posizioni e animazioni.
 menu sono nel repository, e si appoggiano solo a poche piccole librerie aperte per finestra, suoni, gamepad, caratteri e
 immagini. Livello e animazioni sono stati esportati dal progetto Unity, e i movimenti sono confrontati con quelli
 misurati lì. Il risultato è un solo eseguibile di circa 21 MB, musiche comprese, contro gli oltre 130 MB di una build Unity.
-Lo stesso codice diventa WebAssembly per il browser del telefono e un APK per Amazon Fire TV.
+Lo stesso codice diventa WebAssembly per il browser del telefono, un APK per Amazon Fire TV e un programma homebrew per Nintendo Switch.
 
 È anche la più curata negli ultimi dettagli. Rispetto alle altre due:
 
@@ -269,6 +277,7 @@ della versione in Rust; le due versioni Unity vanno costruite.
 - Windows: [`Ramp! Rust.exe`](Ramp_Rust/Build/Ramp!%20Rust.exe). Non è firmato, quindi al primo avvio Windows può chiedere
   conferma.
 - Fire TV: [`Ramp-FireTV.apk`](Ramp_Rust/Build/Ramp-FireTV.apk).
+- Nintendo Switch: [`Ramp.nro`](Ramp_Rust/Build/Ramp.nro).
 
 ### Installare l'APK su Fire TV
 
@@ -286,6 +295,16 @@ Stick di seconda generazione, si fermano a OpenGL ES 2.
 
 In alternativa, da un PC con `adb` e il *Debug ADB* attivo sul televisore: `adb connect <indirizzo del Fire TV>` e poi
 `adb install -r Ramp-FireTV.apk`.
+
+### Homebrew per Nintendo Switch
+
+Serve una console che possa già eseguire homebrew. Si copia `Ramp.nro` nella cartella `switch` della scheda SD e si apre dall'Homebrew
+Menu. Se qualcosa va storto, il motivo è scritto in `switch/Ramp.log`.
+
+> Non ancora provato su una console vera: lo stesso programma è stato provato solo su PC, compilato per Linux, con gioco, suoni, rete e pagina per il telefono.
+
+Si costruisce con `costruisci-switch.ps1`, dopo `costruisci.ps1`. Serve Docker: il gioco diventa WebAssembly, `wasm2c` lo traduce in C, e gli
+strumenti liberi di [devkitPro](https://devkitpro.org) ne fanno il `.nro`.
 
 ### Rust
 

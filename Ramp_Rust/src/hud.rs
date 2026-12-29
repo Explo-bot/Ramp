@@ -67,7 +67,7 @@ impl Hud {
 		let white = r.white();
 		// la tabella è più lunga del disegno: la cornice continua fin sotto l'ultima riga
 		for (at, c) in [([10.0, 206.0, 264.0, 173.0], 0x800000), ([11.7, 206.0, 260.6, 171.3], 0xEFFFFF)] { let q = self.place(TOP_LEFT, at); self.image(white, q, hex(c)); }
-		let rows = [["", "Remote", "Controller"], ["Move", "Ring", "Stick"], ["Jump", "OK", "A"], ["Fire", "Forward", "X"], ["Switch", "Rewind", "Y"], ["Map", "Menu", "Start"], ["Exit", "Back", "Select"]];
+		let rows = if crate::web::NX { [["", "Buttons", ""], ["Move", "Left stick, arrows", ""], ["Jump", "A or B", ""], ["Fire", "Y or ZR", ""], ["Switch", "X or ZL", ""], ["Map", "+", ""], ["Exit", "-", ""]] } else { [["", "Remote", "Controller"], ["Move", "Ring", "Stick"], ["Jump", "OK", "A"], ["Fire", "Forward", "X"], ["Switch", "Rewind", "Y"], ["Map", "Menu", "Start"], ["Exit", "Back", "Select"]] };
 		for (i, row) in rows.iter().enumerate() {
 			for (s, x) in row.iter().zip([24.0, 98.0, 188.0]) {
 				let q = self.place(TOP_LEFT, [x, 208.0 + 23.0 * i as f32, 0.0, 0.0]);
@@ -81,6 +81,7 @@ impl Hud {
 		let white = r.white();
 		let q = self.place(TOP_LEFT, [14.0, 84.0, 232.0, 40.0 + 28.0 * list.len() as f32]);
 		self.image(white, q, rgba(1.0, 1.0, 1.0, 0.93));
+		if let Some(n) = w.pick { let q = self.place(TOP_LEFT, [18.0, 91.0 + 28.0 * n as f32, 224.0, 26.0]); self.image(white, q, hex(0xFFD45A)); }
 		let mut line = |y: f32, key: &str, s: &str, icon: Option<i32>| {
 			for (s, x, c) in [(key, 26.0, 0xFF423F), (s, 50.0, 0x202830)] {
 				let q = self.place(TOP_LEFT, [x, y, 0.0, 0.0]);
@@ -94,6 +95,18 @@ impl Hud {
 		};
 		line(104.0, "0", "Hide this list", None);
 		for (i, (s, w)) in list.iter().enumerate() { line(132.0 + 28.0 * i as f32, &(i + 1).to_string(), s, *w); }
+	}
+	/// Nel menu: la modalità debug è accesa.
+	pub fn debug_on(&mut self, r: &mut Renderer) {
+		let white = r.white();
+		let q = self.place(BOTTOM_LEFT, [14.0, -44.0, 150.0, 30.0]);
+		self.image(white, q, hex(0xFFD45A));
+		let q = self.place(BOTTOM_LEFT, [89.0, -29.0, 0.0, 0.0]);
+		self.text(r, "Debug mode", 22.0, [q[0], q[1]], Align::Center, 0.5, hex(0x202830));
+	}
+	/// La riga dell'elenco che sta sotto quel punto dello schermo.
+	pub fn cheat_at(&self, p: V2, rows: usize) -> Option<usize> {
+		(0..=rows).find(|&n| { let q = self.place(TOP_LEFT, [14.0, 90.0 + 28.0 * n as f32, 232.0, 28.0]); p.x >= q[0] && p.x < q[0] + q[2] && p.y >= q[1] && p.y < q[1] + q[3] })
 	}
 	/// Quello che dice chi è vicino (o il cartello), in un fumetto in basso; e il tempo che resta a polvere di fata e ombrello.
 	pub fn dream(&mut self, r: &mut Renderer, w: &World) {

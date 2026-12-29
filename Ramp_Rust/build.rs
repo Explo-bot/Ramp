@@ -1,5 +1,9 @@
 //! Mette l'icona dentro l'exe: traduce `assets/icona.ico` in un file di risorse di Windows, che il linker accetta così com'è.
 fn main() {
+	// `web` è il browser, `switch` la console: tutti e due nascono dal programma in WebAssembly
+	println!("cargo:rustc-check-cfg=cfg(web, switch, tv)");
+	let wasm = std::env::var("CARGO_CFG_TARGET_ARCH").is_ok_and(|a| a == "wasm32");
+	if wasm { println!("cargo:rustc-cfg={}", if std::env::var("CARGO_FEATURE_SWITCH").is_ok() { "switch" } else { "web" }); }
 	println!("cargo:rerun-if-changed=build.rs");
 	println!("cargo:rerun-if-changed=assets/icona.ico");
 	let is = |k: &str, v: &str| std::env::var(k).is_ok_and(|x| x == v);

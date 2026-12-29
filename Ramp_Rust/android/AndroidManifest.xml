@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.explobot.ramp"
-	android:versionCode="10" android:versionName="1.9">
+	android:versionCode="12" android:versionName="1.11">
 	<uses-sdk android:minSdkVersion="22" android:targetSdkVersion="34" />
 	<!-- Jack si collega dal telefono, sulla rete di casa -->
 	<uses-permission android:name="android.permission.INTERNET" />
@@ -10,7 +10,7 @@
 	<uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 	<uses-feature android:name="android.hardware.gamepad" android:required="false" />
 	<uses-feature android:name="android.hardware.wifi" android:required="false" />
-	<application android:label="Ramp!" android:icon="@drawable/icon" android:banner="@drawable/banner"
+	<application android:label="Ramp!" android:icon="@drawable/icon" android:banner="@drawable/icon"
 		android:isGame="true" android:appCategory="game" android:allowBackup="false" android:extractNativeLibs="true"
 		android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
 		<activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"

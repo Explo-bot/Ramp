@@ -946,7 +946,7 @@ fn two_players() {
 	// la partita si trova da sola
 	john.s.host.as_mut().unwrap().announce();
 	let mut search = Search::new().unwrap();
-	while !search.done() { search.update(); john.s.host.as_ref().unwrap().answer(); std::thread::sleep(std::time::Duration::from_millis(10)); }
+	while !search.done() { search.update(); john.s.host.as_ref().unwrap().answer(true); std::thread::sleep(std::time::Duration::from_millis(10)); }
 	let games = search.games();
 	println!("partite trovate {games:?}, indirizzo {:?}", crate::net::url());
 	assert_eq!(games.len(), 1);
@@ -1117,4 +1117,61 @@ fn rob_stays_on_his_platform() {
 	}
 	println!("svolte {turns}, da {low:.1} a {high:.1}");
 	assert!(turns > 200);
+}
+
+/// La ricerca resta nella sottorete della scheda, qualunque sia la sua maschera.
+#[test]
+fn la_ricerca_usa_la_sottorete_giusta() {
+	use crate::net::Card;
+	let card = |ip: [u8; 4], mask: [u8; 4]| Card { ip: ip.into(), mask: mask.into(), router: true, real: true };
+	let home = card([192, 168, 0, 67], [255, 255, 255, 0]);
+	assert_eq!((home.everyone().to_string().as_str(), home.start().as_str()), ("192.168.0.255", "192.168.0."));
+	let near = home.neighbours();
+	assert_eq!(near.len(), 253); // tutti tranne sé stesso, la rete e l'indirizzo per tutti
+	assert!(near.iter().all(|a| a.octets()[..3] == [192, 168, 0] && !matches!(a.octets()[3], 0 | 67 | 255)));
+	let small = card([10, 1, 2, 70], [255, 255, 255, 192]);
+	assert_eq!((small.everyone().to_string().as_str(), small.start().as_str(), small.neighbours().len()), ("10.1.2.127", "10.1.2.", 61));
+	let large = card([172, 20, 5, 9], [255, 255, 240, 0]);
+	assert_eq!((large.everyone().to_string().as_str(), large.start().as_str(), large.neighbours().len()), ("172.20.15.255", "172.20.", 253));
+	// una VPN con un indirizzo solo non ha vicini
+	assert!(card([10, 8, 0, 2], [255, 255, 255, 255]).neighbours().is_empty());
+}
+
+/// La modalità debug si apre tenendo premuto M per tre secondi, una volta per pressione.
+#[test]
+fn debug_con_la_pressione_lunga() {
+	let mut h = crate::controls::Hold::default();
+	let mut hits = |from: f64, to: f64, down: bool| { let mut n = 0; let mut t = from; while t < to { n += h.read(down, t) as i32; t += 0.1; } n };
+	assert_eq!(hits(0.0, 2.9, true), 0);
+	assert_eq!(hits(2.9, 3.0, false), 0);
+	assert_eq!(hits(3.0, 5.9, true), 0, "due pressioni brevi non si sommano");
+	assert_eq!(hits(5.9, 12.0, true), 1);
+	assert_eq!(hits(12.0, 12.2, false) + hits(12.2, 15.5, true), 1);
+}
+
+/// L'elenco del debug si scorre anche senza tasti numerici.
+#[test]
+fn elenco_del_debug() {
+	let mut w = start();
+	w.open_cheats();
+	assert!(w.debug && w.help && w.pick == Some(0));
+	for _ in 0..5 { assert_eq!(w.browse(1, false), None); }
+	let d = w.browse(0, true);
+	assert_eq!(d, Some(5)); // la moneta: l'elenco resta aperto
+	w.update(FRAME, Input { digit: d, ..NO });
+	assert!(w.gui.weapons.len() == 1 && w.pick == Some(5));
+	for _ in 0..4 { w.browse(-1, false); }
+	let d = w.browse(0, true);
+	assert!(d == Some(1) && w.pick.is_none() && !w.help, "dopo uno spostamento si toglie");
+	let a = john(&w);
+	w.update(FRAME, Input { digit: d, ..NO });
+	assert!((john(&w) - a).len() > 5.0);
+	w.open_cheats();
+	w.browse(-1, false);
+	assert_eq!(w.pick, Some(w.cheats().len()), "dalla prima voce si passa all'ultima");
+	w.pick = Some(0);
+	let d = w.browse(0, true);
+	w.update(FRAME, Input { digit: d, ..NO });
+	assert!(!w.help && w.pick.is_none(), "la prima voce toglie l'elenco");
+	for n in 1..=10 { assert!(World::at(&w.lib, 1, n).cheats().len() <= 9, "ogni voce ha la sua cifra"); }
 }

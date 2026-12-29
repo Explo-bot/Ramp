@@ -358,6 +358,20 @@ impl World {
 			if x != p.x { let s = self.o[i].stepped; self.set_pos(i, v2(x, p.y)); self.o[i].stepped = s; }
 		}
 	}
+	/// Apre l'elenco del debug da scorrere con le frecce, per chi non ha i tasti numerici.
+	pub fn open_cheats(&mut self) { (self.debug, self.help, self.pick) = (true, true, Some(0)); }
+	/// Frecce e conferma nell'elenco: dà la voce scelta, come se fosse stato premuto il suo numero.
+	pub fn browse(&mut self, step: i32, ok: bool) -> Option<usize> {
+		let at = self.pick?;
+		let list = self.cheats();
+		self.pick = Some((at as i32 + step).rem_euclid(list.len() as i32 + 1) as usize);
+		if ok { Some(self.choose(at)) } else { None }
+	}
+	/// Scelta una voce. Dopo uno spostamento l'elenco si toglie, dopo un oggetto resta: se ne può prendere un altro.
+	pub fn choose(&mut self, n: usize) -> usize {
+		if n > 0 && self.cheats().get(n - 1).is_some_and(|c| c.1.is_none()) { (self.help, self.pick) = (false, None); }
+		n
+	}
 	/// Tasti della modalità debug: 0 mostra o toglie l'elenco, gli altri sono quelli di `CHEATS`.
 	fn cheat(&mut self, k: usize, digit: usize) {
 		if self.dream() && digit > 0 {
@@ -370,7 +384,7 @@ impl World {
 		}
 		let door = self.o.iter().position(|o| matches!(o.kind, Kind::End)).unwrap();
 		match digit {
-			0 => self.help = !self.help,
+			0 => { self.help = !self.help; self.pick = None; }
 			1 => self.teleport(k, self.o[self.i_pengo].pos + v2(0.0, 24.0)), // dove arriva la mongolfiera
 			2 => self.teleport(k, v2(-46.0, 18.0)), // l'ultima piattaforma fuori dal tiro di Mr Pig
 			3 => self.teleport(k, self.o[self.i_rc].pos), // il telecomando dell'astronave
