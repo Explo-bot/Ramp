@@ -221,7 +221,7 @@ In particular, nothing in this License authorizes commercial exploitation of the
 
 **Ramp Source Available Non-Commercial License 1.0**
 
-Copyright © 2027 [LEGAL NAME OF COPYRIGHT HOLDER]
+Copyright © 2027 Explo-Bot
 
 Original repository: https://github.com/Explo-bot/Ramp
 
